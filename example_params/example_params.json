@@ -1,0 +1,97 @@
+{
+	"gen_InstallationPath"      : "/path/to/workflow/install",
+	"gen_EnvironmentPath"       : "/path/to/conda/env",
+	"gen_ResourcesPath"         : "${params.gen_InstallationPath}/resources",
+	"gen_ScriptsPath"           : "${params.gen_InstallationPath}/R",
+	"gen_AnalysisName"          : "My_Genotyping_Analysis",
+	"gen_TopmedImputedDataPath" : "/path/to/genotyping_test_run",
+
+	"gen_runModule1": "true",
+    "gen_runModule2": "true",
+    "gen_runModule3": "true",
+    "gen_runModule4": "false",
+
+	"res_APTAnnotations"     : "${params.gen_ResourcesPath}/APT_annotations",
+	"m1_CelDesignFile"       : "/path/to/my_cel_files.txt",
+	"m1_chipAnnotationDb"    : "${params.res_APTAnnotations}/Axiom_UFDIchip.na36.r1.a1.annot.db",
+	"m1_chipAnnotationTable" : "${params.res_APTAnnotations}/Axiom_UFDIchip.na36.r1.a1.annot.csv",
+	"m1_OutputPath"          : "/path/to/my_analysis/qc_output",
+	"m1_ps2SnpFile"          : "${params.res_APTAnnotations}/Axiom_UFDIchip.r1.ps2snp_map.ps",
+	"m1_qcArgXml"            : "${params.res_APTAnnotations}/Axiom_UFDIchip.r1.apt-geno-qc.AxiomQC1.xml",
+	"m1_qcStep1Xml"          : "${params.res_APTAnnotations}/Axiom_UFDIchip_96orMore_Step1.r1.apt-genotype-axiom.AxiomGT1.apt2.xml",
+	"m1_qcStep2Xml"          : "${params.res_APTAnnotations}/Axiom_UFDIchip_96orMore_Step2.r1.apt-genotype-axiom.AxiomGT1.apt2.xml",
+	"m1_ReportedSexXls"      : "/path/to/my_reported_sex.xlsx",
+	"m1_SampleMetadata"      : "/path/to/my_analysis/sample_metadata.txt",
+
+	"m2_HlaOutputPath"      : "/path/to/my_analysis/HLA_imputation",
+	"m2_Hla3MainOutputPath" : "/path/to/my_analysis/HLA_3_main_genotypes",
+
+	"m3_AdxmixtureOutputPath" : "/path/to/my_analysis/Admixture",
+	"m3_KinshipOutputPath"    : "/path/to/my_analysis/Kinship",
+
+    "m4_runT1DGrs1"   : "true",
+    "m4_runT1DGrs2"   : "true",
+    "m4_runT1DAAGrs"  : "true",
+    "m4_runCustomPrs" : "false",
+	
+	"m4_T1DGrs1OutputPath"  : "/path/to/my_analysis/GRSs/T1D_GRS1",
+	"m4_T1DGrs2OutputPath"  : "/path/to/my_analysis/GRSs/T1D_GRS2",
+	"m4_T1DAAGrsOutputPath"  : "/path/to/my_analysis/GRSs/T1D_AA_GRS",
+
+	"m4_customPrsName"                     : "T2D_Mahajan",
+	"m4_customPrsModel"                    : "${params.gen_ResourcesPath}/T2D_PRS_models/Mahajan_et_al_2022_NatGenet_multiancestry_DIAMANTE_338-SNP_T2D_PRS_model.txt",
+	"m4_customPrsOutputPath"               : "/path/to/my_analysis/GRSs/T2D_Mahajan"
+		
+	"bin_Plink19"  : "${params.gen_EnvironmentPath}/bin/plink",
+	"bin_Plink20"  : "${params.gen_EnvironmentPath}/bin/plink2",
+	"bin_Python38" : "${params.gen_EnvironmentPath}/bin/python3.8",
+	"bin_R42"      : "${params.gen_EnvironmentPath}/bin/R",
+	"bin_Rscript"  : "${params.gen_EnvironmentPath}/bin/Rscript",
+	"bin_BCFtools" : "${params.gen_EnvironmentPath}/bin/bcftools",
+
+	"bin_APT"        : "${params.gen_InstallationPath}/bin/APT",
+	"bin_Snp2Hla"    : "${params.gen_InstallationPath}/bin/SNP2HLA/SNP2HLA/SNP2HLA.csh",
+	"bin_Admixture"  : "${params.gen_EnvironmentPath}/bin/admixture",
+	"bin_King"       : "${params.gen_InstallationPath}/bin/KING/king",
+	"bin_HLAToolkit" : "${params.gen_InstallationPath}/bin/hla-prs-toolkit",
+	"bin_TopLd"      : "${params.gen_InstallationPath}/bin/topLD/topld_api",
+
+	"res_1000GenomesSNPReferencePath" : "${params.gen_ResourcesPath}/1000genomes_phase3",
+	"res_1000GenomesSNPReference"     : "${params.res_1000GenomesSNPReferencePath}/all_phase3",
+	
+	"res_Fasta" : "${gen_ResourcesPathparams.}/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+
+	"res_Snp2HlaReference" : "${gen_ResourcesPathparams.}/T1DGC_reference_panel_forSNP2HLA/T1DGC_REF",
+
+	"res_1000GenomesAdmixtureReferencePath" : "${params.gen_ResourcesPath}/ADMIXTURE_reference_1000genomes_hg38",
+	"res_1000GenomesAdmixtureReference"     : "${params.res_1000GenomesAdmixtureReferencePath}/all_hg38",
+	"res_1000GenomesMetadata"               : "${params.res_1000GenomesAdmixtureReferencePath}/igsv_samples.tsv",
+	"res_1000GenomesRelatedness"            : "${params.res_1000GenomesAdmixtureReferencePath}/deg2_hg38.king.cutoff.out.id",
+
+	"res_ReportTemplates" : "${params.gen_ResourcesPath}/report_templates",
+
+
+	"m2_HlaCodes"           : "HLA_A,HLA_B,HLA_C,HLA_DPA1,HLA_DPB1,HLA_DQA1,HLA_DQB1,HLA_DRB1",
+
+
+	"m4_T1DGrs1Model"       : "${params.gen_ResourcesPath}/T1D_PRS_models/Oram_et_al_2016_DiabetesCare_30-SNP_T1D_GRS1_model_TOPMed_R3.txt",
+	"m4_T1DGrs1Ranges"      : "${params.gen_ResourcesPath}/T1D_PRS_models/Oram_et_al_2016_DiabetesCare_30-SNP_T1D_GRS1_ranges_TOPMed_R3.txt",
+	"m4_T1DGrs1AlleleCodes" : "${params.gen_ResourcesPath}/T1D_PRS_models/Oram_et_al_2016_DiabetesCare_30-SNP_T1D_GRS1_alleles_TOPMed_R3.txt",
+
+	"m4_T1DGrs2Model"       : "${params.gen_ResourcesPath}/T1D_PRS_models/Sharp_et_al_2019_DiabetesCare_67-SNP_T1D_GRS2_model_TOPMed_R3.txt",
+	"m4_T1DGrs2Ranges"      : "${params.gen_ResourcesPath}/T1D_PRS_models/Sharp_et_al_2019_DiabetesCare_67-SNP_T1D_GRS2_ranges_TOPMed_R3.txt",
+	"m4_T1DGrs2AlleleCodes" : "${params.gen_ResourcesPath}/T1D_PRS_models/Sharp_et_al_2019_DiabetesCare_67-SNP_T1D_GRS2_alleles_TOPMed_R3.txt",
+
+	"m4_T1DAAGrsModel"       : "${params.gen_ResourcesPath}/T1D_PRS_models/OnengutGumuscu_2019_DiabetesCare_7-SNP_T1D_AAGRS_model.txt",
+	"m4_T1DAAGrsRanges"      : "${params.gen_ResourcesPath}/T1D_PRS_models/OnengutGumuscu_2019_DiabetesCare_7-SNP_T1D_AAGRS_ranges.txt",
+	"m4_T1DAAGrsAlleleCodes" : "${params.gen_ResourcesPath}/T1D_PRS_models/OnengutGumuscu_2019_DiabetesCare_7-SNP_T1D_AAGRS_alleles.txt",
+	"m4_T1DAAGrsSnpIds"      : "${params.gen_ResourcesPath}/T1D_PRS_models/OnengutGumuscu_2019_DiabetesCare_7-SNP_T1D_AAGRS_SNP_ids.txt",
+
+	"m4_customPrsProxyReferencePopulation" : "EUR",
+	"m4_customPrsMinProxyR2"               : 0.9,
+	"m4_customPrsMinProxyDprime"           : 0.9,
+	"m4_customPrsMinProxyMAF"              : 0.05,
+	"m4_customPrsMaxProxyDistance"         : 100000,
+	"m4_customPrsMinImputeAvgCS"           : 0.9,
+	"m4_customPrsMinImputeAvgR2"           : 0.9,
+}

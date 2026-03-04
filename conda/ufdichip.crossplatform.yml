@@ -1,0 +1,33 @@
+name: UFDIchip
+channels:
+  - bioconda
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.8
+  - r-base=4.2
+  - admixture=1.3.0
+  - plink
+  - plink2
+  - bcftools
+  - numpy
+  - pandas
+  - docopt
+  - r-optparse
+  - r-vcfr
+  - r-data.table
+  - r-foreach
+  - r-doparallel
+  - r-plyr
+  - r-ggplot2
+  - r-rcolorbrewer
+  - r-forcats
+  - r-devtools
+  - r-ggthemes
+  - r-patchwork
+  - r-factoextra
+  - r-umap
+  - r-iterpc
+  - r-arrangements
+  - r-reshape2
+  - r-rsqlite

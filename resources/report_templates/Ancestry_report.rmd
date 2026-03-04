@@ -1,0 +1,1054 @@
+--- 
+title: "Ancestry and relatedness analysis report"
+author: "UF Diabetes Institute"
+date:  "`r paste0('  ','Date', ': ', format(Sys.time(), '%d %B %Y'))`"
+output: html_document
+---
+
+```{r, include=FALSE}
+# Libraries 
+library("optparse")
+library(plyr)
+library(dplyr)
+library(reshape2)
+require(grid)
+require(ggplot2)
+require(RColorBrewer)
+#install.packages("devtools")
+library(devtools)
+#install_github("sa-lee/starmie")
+#library(starmie)
+library(forcats)
+#install.packages("ggthemes")
+library(ggthemes)
+library(patchwork)
+library(factoextra)
+library(umap)
+library (caret)
+```
+
+
+```{r setup, include=FALSE}
+
+# refmetadata<-read.delim("/Users/leobalzano/Dropbox (UFL)/Diabetes2022/UFDIchip2022/datasets/refmetadata.txt")
+# theref<-read.table("/Users/leobalzano/Dropbox (UFL)/Diabetes2022/UFDIchip2022/datasets/reference_extract_SORTED_Pruned_genofiltered.5.Q")
+# thestudy<-read.table("/Users/leobalzano/Dropbox (UFL)/Diabetes2022/UFDIchip2022/datasets/study_extract_SORTED_Pruned_genofiltered.5.Q")
+# king_study_file<-read.table("/Users/leobalzano/Dropbox (UFL)/Diabetes2022/UFDIchip2022/datasets/king.kin0",header = T)
+# fam_study_file<-read.table("/Users/leobalzano/Dropbox (UFL)/Diabetes2022/UFDIchip2022/datasets/study_extract_SORTED_Pruned_genofiltered.fam")
+
+
+# refmetadata<- read.delim("/orange/brusko/leobalzano/Admixture/reference/refmetadata.txt")
+# 
+# # For reference and study merged and then analyzed
+# # refandstudymerged<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/merged.5.Q")
+# # head(refandstudymerged)
+# #
+# # refandstudySamplesmerged<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/merged.fam")
+# #
+# # rowsref<-refandstudySamplesmerged[refandstudySamplesmerged[,1]==0,]
+# # countref<-nrow(rowsref)
+# #
+# # theref<-refandstudymerged[c(1:countref),]
+# # thestudy<-refandstudymerged[c( (countref+1):nrow(refandstudymerged) ),]
+# ##### END of # For reference and study merged and then analyzed
+# 
+# thestudyFAM<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned.fam")
+# 
+# theref<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/reference_extract_SORTED_Pruned.5.Q")
+# # For attempt 2:
+# #thestudy<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/ORIGINAL_study_extract_SORTED_Pruned.5.Q")
+# #theclassifstudy<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned.5.Q") #;thestudy<-theclassifstudy
+# # END of attempt 2
+# 
+# # For attempt 3
+# thestudy<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned.5.Q")
+# theclassifstudy<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned_UsingReference.5.Q") #;thestudy<-theclassifstudy
+# # END of attempt 3
+# 
+# king_study_file<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/king.kin0", header=T)
+# fam_study_file<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned.fam")
+# input_dir="/orange/brusko/leobalzano/Admixture/scripts" # Where the rmd file is
+# output_dir="/orange/brusko/leobalzano/Admixture/Plates42_50_51/results" # Where the user wants to store the report
+
+# Jan 26 2023 attempt
+# refmetadata<- read.delim("/orange/brusko/leobalzano/Admixture/reference/refmetadataJan262023.txt") 
+# theref<-read.table("/orange/brusko/leobalzano/UFDIchip/Admixture/QC69_70_71_72_73/results/1000G_keepUFDI_pruned_unrelated.5.Q")
+# thereffam<-read.table ("/orange/brusko/leobalzano/UFDIchip/Admixture/QC69_70_71_72_73/results/1000G_keepUFDI_pruned_unrelated.fam") # I must include this
+# 
+# thestudy<-read.table("/orange/brusko/leobalzano/UFDIchip/Admixture/QC69_70_71_72_73/results/UFDI_1000G_merge_pruned.5.Q")
+# king_study_file<-read.table("/orange/brusko/leobalzano/UFDIchip/Admixture/QC69_70_71_72_73/results/king.kin", header = T)
+# fam_study_file<-read.table("/orange/brusko/leobalzano/UFDIchip/Admixture/QC69_70_71_72_73/results/UFDI_1000G_merge_pruned.fam")
+# 
+# 
+# 
+# input_dir="/orange/brusko/leobalzano/Admixture/scripts" # Where the rmd file is
+# output_dir="/orange/brusko/leobalzano/UFDIchip/Admixture/QC69_70_71_72_73/results" # Where the user wants to store the report
+##########thestudyFAM<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned.fam")
+##########theclassifstudy<-read.table("/orange/brusko/leobalzano/Admixture/Plates42_50_51/results/study_extract_SORTED_Pruned_UsingReference.5.Q") 
+
+# opt=NULL
+
+refmetadata<-read.delim(opt$reference_metadata)
+theref<-read.table(opt$reference_file)
+thereffam<-read.table(opt$reference_fam_file)
+
+thestudy<-read.table(opt$study_file)
+#######################theclassifstudy<-read.table(opt$classification_study_file)
+
+king_study_file<-read.table(opt$king_study_file,header = T)
+fam_study_file<-read.table(opt$fam_study_file)
+input_dir<-opt$input_dir
+output_dir<-opt$output_dir
+
+output_type<-opt$output_type
+output_file<-opt$output_file
+```
+
+
+
+
+```{r, include=FALSE}
+# Functions
+imax<-function(x,n){
+  tmp<-as.data.frame(cbind(x, 1:length(x)))
+  colnames(tmp)<-c("val","index")
+  stmp<-tmp[order(tmp$val, decreasing=TRUE),]
+  return(stmp$index[n])
+}
+vmax<-function(x,n){
+  tmpd<-sort(x, decreasing=TRUE)
+  return(tmpd[n])
+}
+parse.Q.files<-function(dat,x){
+  ldat<-length(dat)
+  
+  outter <- NULL	
+  
+  for(i in 1:ldat){	
+    outter<-c(outter,list(apply(dat, 1, FUN=imax, n=i)))
+    outter<-c(outter,list(apply(dat, 1, FUN=vmax, n=i)))
+  }
+  colnames(dat)<-c( color_by, 1:(ldat-1))
+  
+  dat<-dat[do.call(order, outter),]
+  dat$ov<-1:length(dat[,1])
+  
+  dat2<-melt(dat, id.vars=c(color_by, "ov"))	
+  
+  
+  dat2$Krun<-ldat
+  colnames(dat2)<-c("Name","ov","Admixture.Group","Value", "Krun")
+  
+  
+  return(dat2)
+}	
+
+plotgg<-function(datframe){
+  
+  my.max.k<-max(as.numeric(as.character(datframe$Admixture.Group)))
+  
+  
+  datframe<-datframe[order(datframe$ov),]
+  datframe$Name<-factor(datframe$Name, levels=unique(datframe$Name), ordered=TRUE)
+  
+  my.col<-colors()[c(26,547,498,69,33,51,536,100,76,200,300,400,450)]
+  
+  the.plot<-ggplot(datframe, aes(x=Name, y=Value, fill=Admixture.Group))+geom_bar(stat="identity")
+  the.plot<-the.plot+scale_fill_manual(values = my.col[1:my.max.k], name="Admixture group")
+  the.plot<-the.plot+theme_classic(18)
+  the.plot<-the.plot+theme(axis.text.x = element_text(angle = 90, hjust = 1))
+  the.plot<-the.plot+labs(x="Individual", y="fraction ancestry")
+  the.plot
+  
+}
+
+summary.plot.admixture<-function(dataset, color_by){
+  dat<-dataset
+  ldat<-length(dat)
+  dat2<-parse.Q.files(dat)
+  head(dat2)
+  plotgg(datframe = dat2)
+}
+
+Barplots.admixture<-function (dataset, color_by) {
+  thek<-ncol(dataset)-1
+  dat1<-data.frame(sampleID=rownames(dataset),dataset)
+  dat<-melt(data =dat1, c(color_by,"sampleID") )
+  head(dat)
+  if (color_by== "largerVariable"){
+    dat<-dat[order(dat[,color_by]),]
+  } else {}
+  
+  if (color_by== "Superpopulation.code"){
+    dat<-dat[order(dat[,color_by],decreasing = F),]
+    
+  } else {}
+  
+  #table (dat$Superpopulation.code)
+  p<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+    #geom_col(color = "white", size = 0.01) +
+    geom_col(color = factor(dat$variable), size = 0.01) +
+    facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+    theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+    scale_y_continuous(expand = c(0, 0)) +
+    scale_x_discrete(expand = expansion(add = 1)) +
+    theme(
+      panel.spacing.x = unit(0.1, "lines"),
+      axis.text.x = element_blank(),
+      panel.grid = element_blank()
+    ) +
+    scale_fill_gdocs(guide = "none");plot(p)
+  
+  p2<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+    geom_col(color = "white", size = 0.01) +
+    facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+    theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+    scale_y_continuous(expand = c(0, 0)) +
+    scale_x_discrete(expand = expansion(add = 1)) +
+    theme(
+      panel.spacing.x = unit(0.1, "lines"),
+      axis.text.x = element_blank(),
+      panel.grid = element_blank()
+    ) +
+    scale_fill_gdocs(guide = "none") +
+    facet_wrap(~variable,scales = "free_x",nrow = thek) +
+    theme(panel.spacing = unit(2, "lines"));plot(p2)
+  
+  
+  p3<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+    geom_col(color = "white", size = 0.01) +
+    facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+    theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+    scale_y_continuous(expand = c(0, 0)) +
+    scale_x_discrete(expand = expansion(add = 1)) +
+    theme(
+      panel.spacing.x = unit(0.1, "lines"),
+      axis.text.x = element_blank(),
+      panel.grid = element_blank()
+    ) +
+    scale_fill_gdocs(guide = "none") +
+    facet_wrap(~dat[,color_by],scales = "free_x",nrow = thek) +
+    theme(panel.spacing = unit(2, "lines"));plot(p3)
+  
+}
+
+umap.admixture.calculator<- function(DataRef, DataStudy, Variable, Assign_to_ancestry="yes",
+                                     cex=1,add=TRUE,cex.legend=0.6,Big_StudySamples = "yes",k_groups_plot="yes",
+                                     main="UMAP plot") {
+  # Reference
+  tabtocal<-DataRef[,-c(1:8)]
+  
+  largerVariable<-colnames(tabtocal)[apply(tabtocal,1,which.max)] #
+  DataRef$largerVariable=largerVariable
+  
+  
+  thevar=c(Variable,"largerVariable")
+  smalldataref<- DataRef[,thevar]
+  thereftoplot<-cbind(smalldataref, tabtocal)
+  #thecolnames<-c(thevar,colnames(theref2)[10:ncol(theref2)])
+  #thereftoplot<-theref2[,colnames(theref2) %in% thecolnames]
+  color_by<-colnames(thereftoplot)[1]
+  
+  
+  # Study
+  
+  numStudies<-nrow(DataStudy)
+  thestudy2<-cbind(v0 ="Unknown",DataStudy)
+  colnames(thestudy2)[1] =colnames(thereftoplot)[1]
+  colnames(thestudy2)[2] =colnames(thereftoplot)[2]
+  fittestancestry<-thestudy2$Assigned_Superpopulation.code
+  
+  
+  if (tolower(Assign_to_ancestry)=="yes"){
+    thestudy22<-thestudy2
+    thestudy22[,1]<- fittestancestry
+    colnames(thestudy22)[1] = colnames(thereftoplot)[1]
+    colnames(thestudy22)[2] = colnames(thereftoplot)[2]
+    refandstudy<-rbind(thereftoplot,thestudy22[,-ncol(thestudy2)])
+    tail(refandstudy)
+    admixture.umap = umap(refandstudy[,-c(1:2)])
+    rownames(admixture.umap$layout)<-seq(1:nrow(admixture.umap$layout))
+    head(admixture.umap$layout, 3)
+    tail(admixture.umap$layout)
+    
+    if (tolower(k_groups_plot) == "yes") {
+      Admixture.umap.plot(x= admixture.umap$layout,labels=refandstudy[,2],numStudies=numStudies,cex=cex,
+                          add=add,cex.legend=cex.legend,Big_StudySamples=Big_StudySamples, main=paste0(main,". k groups"))  
+    }
+    Admixture.umap.plot(x= admixture.umap$layout,labels=refandstudy[,1],numStudies=numStudies,cex=cex,
+                        add=add,cex.legend=cex.legend,Big_StudySamples=Big_StudySamples, main=main)
+    
+  } else{
+    refandstudy<-rbind(thereftoplot,thestudy2[,-ncol(thestudy2)])
+    tail(refandstudy)
+    
+    admixture.umap = umap(refandstudy[,-c(1:2)])
+    rownames(admixture.umap$layout)<-seq(1:nrow(admixture.umap$layout))
+    head(admixture.umap$layout, 3)
+    x= admixture.umap$layout
+    labels<-refandstudy[,1]
+    
+    if (tolower(k_groups_plot) == "yes") {
+      Admixture.umap.plot(x= admixture.umap$layout,labels=refandstudy[,2],numStudies=numStudies,cex=cex,
+                          add=add,cex.legend=cex.legend,Big_StudySamples=Big_StudySamples, main=paste0(main,". k groups"))
+    }
+    Admixture.umap.plot(x= admixture.umap$layout,labels=refandstudy[,1],numStudies=numStudies,cex=cex,
+                        add=add,cex.legend=cex.legend,Big_StudySamples=Big_StudySamples, main=main)
+  }
+  
+  
+}
+
+
+
+
+Admixture.umap.plot<-function(x, labels, Big_StudySamples = "yes", numStudies=numStudies,
+                              main="A UMAP visualization of the Admixture results",
+                              pad=0.1, cex=1.5, pch=16, add=FALSE, legend.suffix="",
+                              cex.main=1.8, cex.legend=1.5) {
+  morecolors<-c(brewer.pal(10,"Set3"),brewer.pal(7, "Accent"))
+  allcolors = c("#2E59B5","#DC3A13","#F49400","#0E8514","#991D99","#BCEE68","#EEE8CD","#00AFBB", "#E7B800", "#FC4E07",morecolors)
+  
+  
+  
+  layout = x
+  if (is(x, "umap")) {
+    layout = x$layout
+  }
+  mycolors<-allcolors[1:length(unique(labels))]
+  
+  if (tolower(Big_StudySamples) == "yes") {
+    thelast<-nrow(layout)
+    thefirst<-nrow(layout) - (numStudies -1)
+    thestudyrows<-seq(thefirst,thelast,1)
+    
+    CEX=ifelse(rownames(layout) %in% thestudyrows,2,cex)
+    
+  } else {
+    CEX=cex
+  }
+  
+  
+  xylim = range(layout)
+  xylim = xylim + ((xylim[2]-xylim[1])*pad)*c(-0.5, 0.5)
+  if (!add) {
+    par(mar=c(0.2,0.7,1.2,0.7), ps=10)
+    plot(xylim, xylim, type="n", axes=F, frame=F)
+    rect(xylim[1], xylim[1], xylim[2], xylim[2], border="#aaaaaa", lwd=0.25)
+  }
+  points(layout[,1], layout[,2], 
+         #col=as.factor(labels),
+         col=mycolors[as.factor(labels)],
+         cex=CEX, pch=pch)
+  
+  
+  mtext(side=3, main, cex=cex.main)
+  
+  labels.u = unique(labels)
+  legend.pos = "topleft"
+  legend.text = as.character(labels.u)
+  if (add) {
+    legend.pos = "bottomleft"
+    legend.text = paste(as.character(labels.u), legend.suffix)
+  }
+  
+  legend(legend.pos, legend=legend.text, inset=0.03,
+         col=mycolors[as.factor(labels.u)],
+         bty="n", pch=pch, cex=cex.legend)
+}
+
+Barplots.refandstudy.admixture<-function (MetadataRef = refmetadata,
+                                          DataRef =theref,
+                                          DataStudy=thestudy,
+                                          Variable=Variable, Show_samples_only="yes") {
+  #######
+  # Reference
+  theref2<-cbind(MetadataRef[,c(1:8)],DataRef)
+  colnames(theref2)
+  theref3<-theref2[,9:ncol(theref2)]
+  largerVariable<-colnames(theref3)[apply(theref3,1,which.max)] #
+  theref2$largerVariable=largerVariable
+  theref2<-theref2[,c(1:8,ncol(theref2),9:(ncol(theref2)-1))]
+  
+  thevar=c(Variable,"largerVariable")
+  thecolnames<-c(thevar,colnames(theref2)[10:ncol(theref2)])
+  thereftoplot<-theref2[,colnames(theref2) %in% thecolnames]
+  color_by<-colnames(thereftoplot)[1]
+  # Study
+  largerVariable<-colnames(DataStudy)[apply(DataStudy,1,which.max)] #
+  thestudy2<-cbind(largerVariable=largerVariable,DataStudy)
+  numStudies<-nrow(thestudy2)
+  thestudy2<-cbind(v0 ="Unknown",thestudy2)
+  colnames(thestudy2)[1] =colnames(thereftoplot)[1]
+  
+  datpiece<-thereftoplot[,c(1:2)]
+  datpieceNoStudy<-datpiece[!datpiece[,1] == "Unknown",]
+  contrast<-table(datpieceNoStudy[,2],datpieceNoStudy[,1])
+  contrast   # Calculate Sensitivity,Specificity, VPP and VPN
+  vnames<-rownames(contrast)
+  prefittestancestry<-colnames(contrast)[apply(contrast,1,which.max)] 
+  fittestancestry<-data.frame(cbind(group=vnames,ancestry=prefittestancestry))
+  
+  for (i in 1:nrow(thestudy2)) {
+  if (any(thestudy2[i,2] == fittestancestry[,1]) ) {
+    thestudy2[i,1]<-fittestancestry[,2][thestudy2[i,2] == fittestancestry[,1]]
+  } else {
+    thestudy2[i,1]<- "Unknown"
+  }
+  
+  
+}
+  refandstudy<-rbind(thereftoplot,thestudy2)
+  rownames(refandstudy)<-seq(1:nrow(refandstudy))
+  tail(refandstudy)
+  #######
+  dataset<-refandstudy[,-2]
+  thek<-ncol(dataset)-1
+  tail(dataset)
+  thelast<-nrow(dataset)
+  thefirst<-nrow(dataset) - (numStudies -1)
+  thestudyrows<-seq(thefirst,thelast,1)
+  
+  dat1<-data.frame(sampleID=rownames(dataset),dataset)
+  dat<-melt(data =dat1, c(color_by,"sampleID") )
+  tail(dat)
+  if (color_by== "largerVariable"){
+    dat<-dat[order(dat[,color_by]),]
+  } else {}
+  
+  if (color_by== "Superpopulation.code"){
+    dat<-dat[order(dat[,color_by],decreasing = F),]
+    
+  } else {}
+  #table (dat$Superpopulation.code)
+  
+  if (tolower(Show_samples_only) == "no") {
+    
+    p<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+      #geom_col(color = "white", size = 0.01) +
+      geom_col(color = factor(dat$variable), size = 0.01) +
+      facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+      theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+      scale_y_continuous(expand = c(0, 0)) +
+      scale_x_discrete(expand = expansion(add = 1)) +
+      theme(
+        panel.spacing.x = unit(0.1, "lines"),
+        axis.text.x = element_blank(),
+        panel.grid = element_blank()
+      ) +
+      scale_fill_gdocs(guide = "none");plot(p)
+    
+    p2<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+      geom_col(color = "white", size = 0.01) +
+      facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+      theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+      scale_y_continuous(expand = c(0, 0)) +
+      scale_x_discrete(expand = expansion(add = 1)) +
+      theme(
+        panel.spacing.x = unit(0.1, "lines"),
+        axis.text.x = element_blank(),
+        panel.grid = element_blank()
+      ) +
+      scale_fill_gdocs(guide = "none") +
+      facet_wrap(~variable,scales = "free_x",nrow = thek) +
+      theme(panel.spacing = unit(2, "lines"));plot(p2)
+    
+    
+    p3<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+      geom_col(color = "white", size = 0.01) +
+      facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+      theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+      scale_y_continuous(expand = c(0, 0)) +
+      scale_x_discrete(expand = expansion(add = 1)) +
+      theme(
+        panel.spacing.x = unit(0.1, "lines"),
+        axis.text.x = element_blank(),
+        panel.grid = element_blank()
+      ) +
+      scale_fill_gdocs(guide = "none") +
+      facet_wrap(~dat[,color_by],scales = "free_x",nrow = thek) +
+      theme(panel.spacing = unit(2, "lines"));plot(p3)
+    
+  } else {
+    
+    
+    p<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+      #geom_col(color = "white", size = 0.01) +
+      geom_col(color = factor(dat$variable), size = 0.01) +
+      #geom_col(color = ifelse(dat$sampleID %in% thestudyrows, factor(dat$variable),"gray"), size = 0.01) +
+      facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+      theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+      scale_y_continuous(expand = c(0, 0)) +
+      scale_x_discrete(expand = expansion(add = 1)) +
+      theme(
+        panel.spacing.x = unit(0.1, "lines"),
+        axis.text.x = element_blank(),
+        panel.grid = element_blank()
+      ) +
+      scale_fill_gdocs(guide = "none");plot(p)
+    
+    p2<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+      geom_col(color = "white", size = 0.01) +
+      facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+      theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+      scale_y_continuous(expand = c(0, 0)) +
+      scale_x_discrete(expand = expansion(add = 1)) +
+      theme(
+        panel.spacing.x = unit(0.1, "lines"),
+        axis.text.x = element_blank(),
+        panel.grid = element_blank()
+      ) +
+      scale_fill_gdocs(guide = "none") +
+      facet_wrap(~variable,scales = "free_x",nrow = thek) +
+      theme(panel.spacing = unit(2, "lines"));plot(p2)
+    
+    
+    p3<-ggplot(data=dat, aes(x=factor(sampleID),y=value, fill=factor(variable))) +
+      geom_col(color = "white", size = 0.01) +
+      facet_grid(~fct_inorder(factor(dat[,color_by])), scales = "free", switch = "x", space = "free") +
+      theme_minimal() + labs(x = "Individuals", title = paste("K=",thek), y = "Ancestry") +
+      scale_y_continuous(expand = c(0, 0)) +
+      scale_x_discrete(expand = expansion(add = 1)) +
+      theme(
+        panel.spacing.x = unit(0.1, "lines"),
+        axis.text.x = element_blank(),
+        panel.grid = element_blank()
+      ) +
+      scale_fill_gdocs(guide = "none") +
+      facet_wrap(~dat[,color_by],scales = "free_x",nrow = thek) +
+      theme(panel.spacing = unit(2, "lines"));plot(p3)
+    
+  }
+  
+  
+}
+
+
+```
+
+
+
+This is  a brief report to show a first glance about the ancestry of the samples studied.
+
+The International Genome Sample Resource (IGSR) and the 1000 Genomes Project
+IGSR was set up to ensure the future usability and accessibility of data from the 1000 Genomes Project and to extend the data set produced by the 1000 Genomes Project to include new data generated from the 1000 Genomes Project samples and new populations where sampling has been carried out in line with IGSR sampling principles.
+
+### Data used as reference:
+Specifically we used 1000 genomes Phase 3 data containing...
+
+```{r, echo=FALSE}
+#table (refmetadata$Sex)[[1]]
+#names(table (refmetadata$Sex)[1])
+cat(paste(dim(refmetadata)[1], "individuals,", paste0(table (refmetadata$Sex)[[1]]," ",names(table (refmetadata$Sex)[1]),"s and ",table (refmetadata$Sex)[[2]]," ",names(table (refmetadata$Sex)[2]),"s in the reference metadata")))
+        
+```
+
+Population distribution:
+
+```{r, echo=FALSE}
+table (refmetadata$Superpopulation.code)
+refmetadata [refmetadata$Superpopulation.code == "EUR,AFR",]
+        
+```
+
+
+```{r, echo=FALSE}
+# The reference:
+
+theref2<-cbind (thereffam[,2],theref)
+dim(theref2)
+dim(refmetadata)
+theref3<-merge(refmetadata[,c(1:8)],theref2, by=1)
+dim (refmetadata);dim(theref2);dim(theref3)
+#colnames(theref2)
+#thevar<-"Sex"
+thevar<-"Superpopulation.code"
+thecolnames<-c(thevar,colnames(theref3)[9:ncol(theref3)])
+thereftoplot<-theref3[,colnames(theref3) %in% thecolnames]
+dataset =thereftoplot#[1:100,]
+color_by<-colnames(thereftoplot)[1]
+
+Barplots.admixture(dataset =thereftoplot,color_by=color_by)
+
+
+
+
+thereftoplot<-theref3[,colnames(theref3) %in% thecolnames]
+table (thereftoplot$Superpopulation.code)
+
+dataset<-thereftoplot
+color_by<-thevar
+#table (thereftoplot$Superpopulation.code)
+res<-summary.plot.admixture (dataset =thereftoplot, color_by="Superpopulation.code")
+
+
+res
+
+cat("Based on this, I will rename sample HG01783 as EUR")
+
+```
+
+
+```{r, echo=FALSE}
+# bypass of the EUR,AFR sample (based on the results it looks like an error of classification. It is EUR)
+table (theref3$Superpopulation.code)
+theref3$Superpopulation.code<- ifelse (theref3$Superpopulation.code == "EUR,AFR", "EUR",theref3$Superpopulation.code)
+table (theref3$Superpopulation.code)
+
+thereftoplot<-theref3[,colnames(theref3) %in% thecolnames]
+table (thereftoplot$Superpopulation.code)
+
+dataset<-thereftoplot
+color_by<-thevar
+#table (thereftoplot$Superpopulation.code)
+res<-summary.plot.admixture (dataset =thereftoplot, color_by="Superpopulation.code")
+
+
+res
+
+```
+
+Fig 1: Fraction ancestry of the admixture groups evaluated. 
+It seems that k=5 is the adequate number of groups present in the reference dataset since all 5 groups cluster ancestry category is culstered in a single group.
+
+
+```{r, echo=FALSE}
+# Barplot
+#colnames(theref2)
+thevar="Superpopulation.code"
+#thevar="Population.code"
+#thevar<-"Sex"
+thecolnames<-c(thevar,colnames(theref3)[9:ncol(theref3)])
+thereftoplot<-theref3[,colnames(theref3) %in% thecolnames]
+dataset =thereftoplot#[1:100,]
+color_by<-colnames(thereftoplot)[1]
+
+Barplots.admixture(dataset =thereftoplot,color_by=color_by)
+```
+
+Fig 2: Stacked barplots of the reference dataset. A) Fraction ancestry of all individuals sorted by population. B) Distribution of the ancestry population in all individuals plotted by admixture k group. C) Fraction ancestry of all individuals plotted by population.
+
+
+## Study data analysis.
+
+```{r, echo=FALSE}
+# theclassifstudy
+vecnames<-fam_study_file$V2
+vecnames2<-sub("^[^_]*_", "", vecnames)
+
+thestudy2<-cbind (vecnames2,thestudy)
+rownames (thestudy2)<-thestudy2[,1];thestudy2<-thestudy2[,-1]
+
+
+#largerVariablerefstud<-colnames(theclassifstudy)[apply(theclassifstudy,1,which.max)] #
+largerVariablestud<-colnames(thestudy2)[apply(thestudy2,1,which.max)]
+#table(largerVariablerefstud)
+table (largerVariablestud)
+
+#thestudy2<-cbind(largerVariablerefstud=largerVariablerefstud,largerVariablestud=largerVariablestud,thestudy) # For attempt 3
+thestudy3<-cbind(largerVariablestud=largerVariablestud,thestudy2) # For attempt 2
+#dim(thestudy3)
+
+# This would be reference and study at the same time
+color_by<-colnames(thestudy3)[1]
+#color_by<-thestudy2[,2]
+
+Barplots.admixture(dataset =thestudy3,color_by=color_by )
+# END of reference and study at the same time
+
+
+```
+
+Fig 3: Stacked barplots of the reference and study datasets together. A) Fraction ancestry of all individuals sorted by population. B) Distribution of the ancestry population in all individuals plotted by admixture k group. C) Fraction ancestry of all individuals plotted by population.
+
+```{r, echo=FALSE}
+PREonly_study<-thestudy3 [!(rownames(thestudy3) %in% theref3$Sample.name ),]
+#dim(PREonly_study)
+#rownames(PREonly_study)
+# Remove all that starts with HG
+LosHG<-subset(PREonly_study, substr(rownames(PREonly_study), 1, 2) == "HG" )
+#rownames(LosHG)
+#table (rownames(PREonly_study) %in% rownames(LosHG))
+PREonly_study2<-PREonly_study[!(rownames(PREonly_study) %in% rownames(LosHG)),]
+#dim(PREonly_study2)
+#rownames(PREonly_study2)
+
+# Remove all that starts with NA
+LosNA<-subset(PREonly_study2, substr(rownames(PREonly_study2), 1, 2) == "NA" )
+#rownames(LosNA)
+#table (rownames(PREonly_study2) %in% rownames(LosNA))
+only_study<-PREonly_study2[!(rownames(PREonly_study2) %in% rownames(LosNA)),]
+#dim(only_study)
+#rownames(only_study)
+
+
+color_by<-colnames(only_study)[1]
+#color_by<-thestudy2[,2]
+
+Barplots.admixture(dataset =only_study,color_by=color_by )
+
+
+
+```
+
+Fig 4: Stacked barplots of the study dataset. A) Fraction ancestry of all study individuals sorted by population. B) Distribution of the ancestry population in all study individuals plotted by admixture k group. C) Fraction ancestry of all study individuals plotted by population.
+
+Insert some conclusion here perhaps!!!!
+
+Based on the K group classification of the study samples, they can be designated to a particular ancestry group. In this case the your samples were designated to the following ancestry groups.
+
+```{r, echo=FALSE}
+#theref3
+
+lasVs<-theref3[,9:ncol(theref3)]
+
+largerV_Reference<-colnames(lasVs)[apply(lasVs,1,which.max)]
+theref3forContrast<-cbind (theref3,largerV_Reference)
+contrast <-table (theref3forContrast$Superpopulation.code,theref3forContrast$largerV_Reference)
+cat("Contrast table of the ancestry vs admixture k group. Reference data only")
+contrast   # Calculate Sensitivity,Specificity, VPP and VPN
+
+```
+
+The visual analysis permits to infer the following algorithm. 
+IF the larger value is V1 THEN = EUR, 
+
+   ELSE If the larger value is V2 THEN = AFR,
+   
+   ELSE If the larger value is V3 THEN = EAS,
+   
+   ELSE If the larger value is V5 THEN = SAS,
+   
+   ELSE AMR (leaving this one as the one with the largest variability)
+
+```{r, echo=FALSE}
+# The visual analysis permits to infer the following algorithm. 
+# IF the larger value is V1 THEN = EUR, 
+#   ELSE If the larger value is V2 THEN = AFR,
+#   ELSE If the larger value is V3 THEN = EAS,
+#   ELSE If the larger value is V5 THEN = SAS,
+#   ELSE AMR (leaving this one as the one with the largest variability)
+
+
+only_study$Assigned_Superpopulation.code <-ifelse (only_study$largerVariablestud == "V1", "EUR",
+                                                   ifelse (only_study$largerVariablestud == "V2", "AFR",
+                                                           ifelse (only_study$largerVariablestud == "V3", "EAS",
+                                                                  ifelse (only_study$largerVariablestud == "V5", "SAS","AMR")
+                                                                  )
+                                                           )
+                                                   )
+
+only_study_toplot<-only_study[,-1]
+only_study_toplot<-only_study_toplot[,c(ncol(only_study_toplot),1: (ncol(only_study_toplot)-1)  )]
+
+write.table(only_study_toplot, file = paste0(opt$output_dir,"/Samples_Ancestry_Estimation.txt") )
+
+color_by<-colnames(only_study_toplot)[1]
+Barplots.admixture(dataset =only_study_toplot,color_by=color_by )
+
+#$
+
+#largerV_Reference<-colnames(lasVs)[apply(lasVs,1,which.max)]
+#theref3forContrast<-cbind (theref3,largerV_Reference)
+contrast <-table (only_study$Assigned_Superpopulation.code,only_study$largerVariablestud)
+cat("Contrast table of the ancestry vs admixture k group. Reference data only")
+contrast   # Calculate Sensitivity,Specificity, VPP and VPN
+#$
+
+```
+
+Fig 5: Stacked barplots of the study dataset assigning their ancestries according to the above mentioned algorithm. A) Fraction ancestry of all study individuals sorted by population. B) Distribution of the ancestry population in all study individuals plotted by assigned population. C) Fraction ancestry of all study individuals plotted by population.
+
+### UMAP analysis
+
+The following are some scatter plots to describe the study data behavior in a UMAP hyperspace.
+
+```{r, echo=FALSE}
+DataRef =theref3
+DataStudy=only_study
+Variable="Superpopulation.code"
+#Variable="Population.code"
+umap.admixture.calculator (DataRef =theref3,
+                           DataStudy=only_study,
+                           main= "UMAP visualization of the ancestry results",
+                           Variable=Variable, add=F, cex.legend=1,
+                           Big_StudySamples ="yes",
+                           Assign_to_ancestry = "no",k_groups_plot="no")
+
+```
+
+Fig 6: UMAP visualization. The study samples spots are represented in a larger size and their ancestry class is classified as unknown.
+
+
+```{r, echo=FALSE}
+
+DataRef =theref3
+DataStudy=only_study
+Variable="Superpopulation.code"
+#Variable="Population.code"
+umap.admixture.calculator (DataRef =theref3,
+                           DataStudy=only_study,
+                           main= "UMAP visualization of the ancestry results",
+                           Variable=Variable, add=F, cex.legend=1,
+                           Big_StudySamples ="yes",
+                           Assign_to_ancestry = "yes",k_groups_plot="yes")
+
+```
+
+Fig 7: A) UMAP visualization of the K clusters. Notice how the study samples, in larger size, are colored according to the group they belong. B) Using this information, the study samples were classified into the corresponding ancestry class.
+
+
+```{r, echo=FALSE}
+# DataRef =theref3
+# DataStudy=only_study
+# Variable="Superpopulation.code"
+# #Variable="Population.code"
+# umap.admixture.calculator (DataRef =theref3,
+#                            DataStudy=only_study,
+#                            main= "UMAP visualization of the ancestry results",
+#                            Variable=Variable, add=F, cex.legend=1,
+#                            Big_StudySamples ="yes",
+#                            Assign_to_ancestry = "no",k_groups_plot="no")
+
+#Fig 8: UMAP visualization of the ancestry subgroups. The study samples spots are represented in a larger size and their ancestry class is classified as unknown.
+
+```
+
+
+```{r, echo=FALSE}
+# DataRef =theref3
+# DataStudy=only_study
+# #Variable="Superpopulation.code"
+# Variable="Population.code"
+# umap.admixture.calculator (DataRef =theref3,
+#                            DataStudy=only_study,
+#                            main= "UMAP visualization of the ancestry results",
+#                            Variable=Variable, add=F, cex.legend=0.7,
+#                            Big_StudySamples ="yes",
+#                            Assign_to_ancestry = "yes",k_groups_plot="yes")
+
+# Fig 8: A) UMAP visualization of the K clusters. Notice how the study samples, in larger size, are colored according to the group they belong. B) Using this information, the study samples were classified into the corresponding ancestry subgroup class.
+
+
+```
+
+
+
+Insert some general conclusions here perhaps!!!!
+
+## Kinship inference analysis.
+
+![Fig. 9: Kinship example for result interpretation purposes.](/orange/brusko/leobalzano/Admixture/scripts/KingRobustsimulationplot.png)
+
+
+```{r, echo=FALSE}
+# King analyses
+#fam_study_file
+#thestudy2
+#only_study
+#vecnames<-rownames(only_study)
+#thestudy222<-cbind (vecnames,thestudy)
+
+
+
+#colorcode<-cbind(fam_study_file$V1,thestudy222[,1])
+colorcode<-only_study[,c(1,ncol(only_study))]
+colorcode<-data.frame(rownames(colorcode),colorcode)
+colorcode<-colorcode[,-2]
+#colorcode[3,2]= colorcode[6,2]="CATIRE"     #testeo1
+
+combinatorytable<-t(combn(colorcode[,1], m=2))
+pairwiseTable<-NULL
+for (i in 1:nrow(combinatorytable)) {
+  valcol1<-combinatorytable[i,1]
+  valcol2<-combinatorytable[i,2]
+  ancestry1<-colorcode[,2][colorcode[,1] == valcol1]
+  ancestry2<-colorcode[,2][colorcode[,1] == valcol2]
+  sameancestry<-ifelse(ancestry1 == ancestry2,"yes","no")
+  prepairwiseTable<-c(valcol1=valcol1,valcol2=valcol2,ancestry1=ancestry1,ancestry2=ancestry2,sameancestry=sameancestry)
+  pairwiseTable<-data.frame(rbind (pairwiseTable,prepairwiseTable))
+}
+rownames(pairwiseTable)<-seq(1:nrow(pairwiseTable))
+pairwiseTable$Pair<-paste(pairwiseTable[,1],pairwiseTable[,2],sep = "_")
+
+
+king_study_file2<-king_study_file
+
+vecnames<-fam_study_file$V2
+king_study_file2[,2]<-sub("^[^_]*_", "", king_study_file2[,2])
+king_study_file2[,3]<-sub("^[^_]*_", "", king_study_file2[,3])
+king_study_file2$Pair<-paste(king_study_file2[,2],king_study_file2[,3],sep = "_")
+
+#dim(pairwiseTable)
+#dim(king_study_file2)
+
+king_study_file3<-merge(pairwiseTable,king_study_file2,by="Pair")
+#dim(pairwiseTable);dim(king_study_file2);dim(king_study_file3)
+
+
+
+# yes, < 0.0221        #4FAFB7    Unrelated
+# no,  < 0.0221        #CBE7EA
+# 
+# yes, < 0.0442        #ADB56F    Fourth-degree relative
+# no,  < 0.0442        #E7E9D4
+# 
+# yes, < 0.0884        #E6B93F    Third-degree relative
+# no,  < 0.0884        #F5E4B2
+# 
+# yes, < 0.1768        #F19D38    Second-degree relatve
+# no,  < 0.1768        #FBE1C4
+# 
+# yes, > 0.1768        #EB5428    Full siblings
+# no,  > 0.1768        #F9CDC1
+
+# testeo
+#king_study_file3$Kinship[1:2]<-c(0.044,0.044) # test 4th-Degree Relative
+#king_study_file3$Kinship[1:2]<-c(0.083,0.080) # test 3rd-Degree Relative
+#king_study_file3$Kinship[1:2]<-c(0.16,0.16) # test 2nd-Degree Relative
+#king_study_file3$Kinship[1:2]<-c(0.23,0.44) # test Full siblings
+
+
+king_study_file3$Colour<- ifelse(king_study_file3$Kinship <= 0.0221 & king_study_file3$sameancestry == "yes", "#4FAFB7",
+                                 ifelse(king_study_file3$Kinship <= 0.0221 & king_study_file3$sameancestry == "no","#CBE7EA",
+                                        ifelse(king_study_file3$Kinship <= 0.0442 & king_study_file3$sameancestry == "yes","#ADB56F",
+                                               ifelse (king_study_file3$Kinship <= 0.0442 & king_study_file3$sameancestry == "no","#E7E9D4",
+                                                       ifelse(king_study_file3$Kinship <= 0.0884 & king_study_file3$sameancestry == "yes","#E6B93F",
+                                                              ifelse (king_study_file3$Kinship <= 0.0884 & king_study_file3$sameancestry == "no","#F5E4B2",
+                                                                      
+                                                                      ifelse(king_study_file3$Kinship <= 0.1768 & king_study_file3$sameancestry == "yes","#F19D38",
+                                                                             ifelse (king_study_file3$Kinship <= 0.1768 & king_study_file3$sameancestry == "no","#FBE1C4",
+                                                                                     ifelse(king_study_file3$Kinship > 0.1768 & king_study_file3$sameancestry == "yes","#EB5428","#F9CDC1"
+                                                                                     )
+                                                                                     )
+                                                                             )
+                                                                      )
+                                                              )
+                                                       )
+                                               )
+                                        )
+                                 )
+                                                         
+vecsameancestry<-rep(c("yes","no"),5)
+vecthresholds<-c(rep(c(0.0221 ,0.0442,0.0884),each =2),rep(0.1768,4))
+vecofcols<-c( "#4FAFB7","#CBE7EA","#ADB56F","#E7E9D4","#E6B93F","#F5E4B2",
+              "#F19D38","#FBE1C4","#EB5428","#F9CDC1")
+vecwordssameancestries<-ifelse (vecsameancestry == "yes","Same ancestries","Different ancestries")
+vecwordsthrs<-ifelse(vecthresholds == 0.0221,"/ Unrelated",
+                     ifelse(vecthresholds == 0.0442,"/ 4th-Degree Relative",
+                            ifelse(vecthresholds == 0.0884,"/ 3rd-Degree Relative",
+                                   ifelse(vecthresholds == 0.1768,"/ 2nd-Degree Relative",""
+                                          )
+                            )
+                     )
+)
+vecwordsthrs[9:10]<-"/ Full siblings"
+vecwords<-paste(vecwordssameancestries,vecwordsthrs)
+tabcolorsforlegend<- data.frame(cbind(sameancestries=vecsameancestry,thresholds=vecthresholds,legend=vecwords, colours=vecofcols))
+
+tabcolorsforlegendPieceofInterest<-tabcolorsforlegend[tabcolorsforlegend$colours %in% king_study_file3$Colour,]
+```
+
+
+```{r, echo=FALSE}
+plot(king_study_file3$IBS0, king_study_file3$Kinship, type="p",
+     #col = ifelse(king_study_file3$sameancestry == "yes","dodgerblue2","gray75"),  
+     col = king_study_file3$Colour,
+     main = "KING-Robust (Default)",
+     xlab="Proportion of Zero IBS", ylab = "Estimated Kinship Coefficient", pch=16)
+
+
+abline(h = 0.3536, col = "black", lty = 3)
+abline(h = 0.1768, col = "black", lty = 3)
+abline(h = 0.0884, col = "black", lty = 3)
+abline(h = 0.0442, col = "black", lty = 3)
+abline(h = 0.0221, col = "black", lty = 3)
+abline(h = 0, col = "black", lty = 1)
+
+legend("topright",c(tabcolorsforlegendPieceofInterest$legend), col =c(tabcolorsforlegendPieceofInterest$colours), pch=16,cex = 0.8  )
+
+```
+
+Fig 10: Between-family relationship calculated by KING (Robust) algorithm.
+
+
+Next, there is a brief description of the samples with certain relationship degrees.
+
+
+```{r, echo=FALSE}
+# 4th degree relative
+# if (any(king_study_file3$Kinship<=0.0442 & king_study_file3$Kinship > 0.0221) ){
+#   tabelita<- king_study_file3[king_study_file3$Kinship<=0.0442 & king_study_file3$Kinship > 0.0221,]
+#   tabelitayes<-tabelita[tabelita$sameancestry == "yes",]
+#   tabelitano<-tabelita[tabelita$sameancestry == "no",]
+
+  
+  # if (nrow(tabelitayes)>0 ) {
+  #   print(paste("Samples",tabelitayes$valcol1,"(",tabelitayes$ancestry1,") and",tabelitayes$valcol2,"(",tabelitayes$ancestry2, ") are considered 4th-Degree relatives with same ancestries. Kinship (",tabelitayes$Kinship,")"))  
+  # } else { print(noquote("") ) }
+    
+#   if (nrow(tabelitano)>0 ) {
+#     print(paste("Samples",tabelitano$valcol1,"(",tabelitano$ancestry1,") and",tabelitano$valcol2,"(",tabelitano$ancestry2, ") are considered 4th-Degree relatives with different ancestries. Kinship (",tabelitano$Kinship,")"))  
+#   } else { print(noquote("") ) }
+# }
+# END of 4th degree relative 
+
+if (any(king_study_file3$Kinship<=0.0884 & king_study_file3$Kinship > 0.0442) ){
+  tabelita<- king_study_file3[king_study_file3$Kinship<=0.0884 & king_study_file3$Kinship > 0.0442,]
+  tabelitayes<-tabelita[tabelita$sameancestry == "yes",]
+  tabelitano<-tabelita[tabelita$sameancestry == "no",]
+  
+  if (nrow(tabelitayes)>0 ) {
+    print(paste("Samples",tabelitayes$valcol1,"(",tabelitayes$ancestry1,") and",tabelitayes$valcol2,"(",tabelitayes$ancestry2, ") are considered 3rd-Degree relatives with same ancestries. Kinship (",tabelitayes$Kinship,")"))  
+  } else { print(noquote("") ) }
+  
+  if (nrow(tabelitano)>0 ) {
+    print(paste("Samples",tabelitano$valcol1,"(",tabelitano$ancestry1,") and",tabelitano$valcol2,"(",tabelitano$ancestry2, ") are considered 3rd-Degree relatives with different ancestries. Kinship (",tabelitano$Kinship,")"))  
+  } else { print(noquote("") ) }
+}  
+
+if (any(king_study_file3$Kinship<=0.1768 & king_study_file3$Kinship > 0.0884) ){
+  tabelita<- king_study_file3[king_study_file3$Kinship<=0.1768 & king_study_file3$Kinship > 0.0884,]
+  tabelitayes<-tabelita[tabelita$sameancestry == "yes",]
+  tabelitano<-tabelita[tabelita$sameancestry == "no",]
+  
+  if (nrow(tabelitayes)>0 ) {
+    print(paste("Samples",tabelitayes$valcol1,"(",tabelitayes$ancestry1,") and",tabelitayes$valcol2,"(",tabelitayes$ancestry2, ") are considered 2nd-Degree relatives with same ancestries. Kinship (",tabelitayes$Kinship,")"))  
+  } else { print(noquote("") ) }
+  
+  if (nrow(tabelitano)>0 ) {
+    print(paste("Samples",tabelitano$valcol1,"(",tabelitano$ancestry1,") and",tabelitano$valcol2,"(",tabelitano$ancestry2, ") are considered 2nd-Degree relatives with different ancestries. Kinship (",tabelitano$Kinship,")"))  
+  } else { print(noquote("") ) }
+}  
+
+if (any( king_study_file3$Kinship > 0.1768) ){
+  tabelita<- king_study_file3[ king_study_file3$Kinship > 0.1768,]
+  tabelitayes<-tabelita[tabelita$sameancestry == "yes",]
+  tabelitano<-tabelita[tabelita$sameancestry == "no",]
+  
+  if (nrow(tabelitayes)>0 ) {
+    print(paste("Samples",tabelitayes$valcol1,"(",tabelitayes$ancestry1,") and",tabelitayes$valcol2,"(",tabelitayes$ancestry2, ") are considered full siblings with same ancestries. Kinship (",tabelitayes$Kinship,")"))   
+    } else { print(noquote("") ) }
+  
+  if (nrow(tabelitano)>0 ) {
+    print(paste("Samples",tabelitano$valcol1,"(",tabelitano$ancestry1,") and",tabelitano$valcol2,"(",tabelitano$ancestry2, ") are considered full siblings with different ancestries. Kinship (",tabelitano$Kinship,")"))  
+  } else { print(noquote("") ) }
+}  
+```
+
+Department of Pathology, Immunology and Laboratory Medicine, 
+
+Diabetes Institute, College of Medicine, 
+
+University of Florida, Gainesville, FL 32611e, USA. 
+
+
+
+
+
+
+
+
+
+
+

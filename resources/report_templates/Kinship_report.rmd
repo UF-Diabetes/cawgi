@@ -1,0 +1,292 @@
+--- 
+title: "Relatedness analysis report"
+author: "UF Diabetes Institute"
+date:  "`r paste0('  ','Date', ': ', format(Sys.time(), '%d %B %Y'))`"
+output: html_document
+---
+
+```{r, include=FALSE}
+# Libraries 
+library("optparse")
+library(plyr)
+library(dplyr)
+library(reshape2)
+require(grid)
+require(ggplot2)
+require(RColorBrewer)
+#install.packages("devtools")
+library(devtools)
+#install_github("sa-lee/starmie")
+#library(starmie)
+library(forcats)
+#install.packages("ggthemes")
+library(ggthemes)
+library(patchwork)
+library(factoextra)
+library(umap)
+library (caret)
+library(igraph)
+```
+
+
+```{r setup, include=FALSE}
+
+#king_study_file<-read.table("/orange/brusko/leobalzano/UFDIchip/Admixture/QC78_79_80_81_82/results/king.kin",header = T)
+
+#king_study_file<-read.table("/orange/brusko/leobalzano/UFDIchip/Admixture/QC71_72_73_74_75/results/king.kin",header = T)
+
+king_study_file<-read.table(opt$king_study_file,header = T)
+input_dir<-opt$input_dir
+output_dir<-opt$output_dir
+
+output_type<-opt$output_type
+output_file<-opt$output_file
+```
+
+
+This is a relatedness report on the samples in the following plate batch:
+
+``` {r, echo = FALSE}
+split_path <- function(x) if (dirname(x)==x) x else c(basename(x),split_path(dirname(x)))
+vecpath<-split_path(opt$king_study_file)
+pretheplates<-vecpath[grep (pattern = "^QC",x = vecpath)]
+pretheplates2<-gsub ("QC","", pretheplates)
+pretheplates3<-gsub ("_", ", ", pretheplates2)
+print(pretheplates3)
+```
+
+## Kinship inference analysis.
+
+
+
+```{r, echo=FALSE}
+# King analyses
+
+king_study_file2<-king_study_file
+
+king_study_file2[,2]<-sub("^[^_]*_", "", king_study_file2[,2])
+king_study_file2[,3]<-sub("^[^_]*_", "", king_study_file2[,3])
+king_study_file2$Pair<-paste(king_study_file2[,2],king_study_file2[,3],sep = "_")
+
+# Kinship <= 0.0221        "#4FAFB7"    Unrelated
+# 
+# Kinship > 0.0221        "#ADB56F"    Fourth-degree relative
+# 
+# Kinship > 0.0442        "#E6B93F"    Third-degree relative
+# 
+# Kinship > 0.0884        "#F19D38"    Second-degree relatve
+# 
+# Kinship > 0.1768     "#EB5428"    Full siblings
+# 
+# Kinship > 0.354      "brown"    Duplicate/MZ twin
+
+
+king_study_file2$Colour<- ifelse(king_study_file2$Kinship <= 0.0221, "#4FAFB7",
+                                 ifelse(king_study_file2$Kinship <= 0.0442,"#ADB56F",
+                                               ifelse(king_study_file2$Kinship <= 0.0884 ,"#E6B93F",
+                                                              ifelse(king_study_file2$Kinship <= 0.1768,"#F19D38",
+                                                                             ifelse(king_study_file2$Kinship <= 0.354,"#EB5428","brown"
+                                                                                   )
+                                                                    ) 
+                                                     )
+                                      )
+                              )
+                                                       
+                                                         
+
+vecthresholds<-c(c(0.0221 ,0.0442,0.0884,0.1768),rep(0.354,2))
+vecofcols<-c( "#4FAFB7","#ADB56F","#E6B93F","#F19D38","#EB5428","brown")
+
+vecwordsthrs<-ifelse(vecthresholds == 0.0221,"Unrelated",
+                     ifelse(vecthresholds == 0.0442,"4th-Degree Relative",
+                            ifelse(vecthresholds == 0.0884,"3rd-Degree Relative",
+                                   ifelse(vecthresholds == 0.1768,"2nd-Degree Relative",
+                                          ifelse(vecthresholds == 0.354,"Full siblings",""
+                                                )
+                                         )
+                                   )
+                            )
+                    )
+vecwordsthrs[6]<-"Duplicate/MZ twin"
+
+tabcolorsforlegend<- data.frame(cbind(thresholds=vecthresholds,legend=vecwordsthrs, colours=vecofcols))
+
+tabcolorsforlegendPieceofInterest<-tabcolorsforlegend[tabcolorsforlegend$colours %in% king_study_file2$Colour,]
+```
+
+
+```{r, echo=FALSE,fig1, fig.height = 10, fig.width = 10, fig.align = "center"}
+plot(king_study_file2$IBS0, king_study_file2$Kinship, type="p",
+     col = king_study_file2$Colour,
+     main = "KING-Robust",
+     xlab="Proportion of Zero IBS", ylab = "Estimated Kinship Coefficient", pch=16)
+
+
+abline(h = 0.3536, col = "black", lty = 3)
+abline(h = 0.1768, col = "black", lty = 3)
+abline(h = 0.0884, col = "black", lty = 3)
+abline(h = 0.0442, col = "black", lty = 3)
+abline(h = 0.0221, col = "black", lty = 3)
+abline(h = 0, col = "black", lty = 1)
+
+legend("topright",c(tabcolorsforlegendPieceofInterest$legend), col =c(tabcolorsforlegendPieceofInterest$colours), pch=16,cex = 0.8  )
+
+```
+
+Fig 1: Between-family relationship calculated by KING (Robust) algorithm.
+
+
+Next, there is a brief description of the samples with certain relationship degrees.
+
+
+```{r, echo=FALSE}
+# 4th degree relative
+# if (any(king_study_file3$Kinship<=0.0442 & king_study_file3$Kinship > 0.0221) ){
+#   tabelita<- king_study_file3[king_study_file3$Kinship<=0.0442 & king_study_file3$Kinship > 0.0221,]
+#   tabelitayes<-tabelita[tabelita$sameancestry == "yes",]
+#   tabelitano<-tabelita[tabelita$sameancestry == "no",]
+
+  
+  # if (nrow(tabelitayes)>0 ) {
+  #   print(paste("Samples",tabelitayes$valcol1,"(",tabelitayes$ancestry1,") and",tabelitayes$valcol2,"(",tabelitayes$ancestry2, ") are considered 4th-Degree relatives with same ancestries. Kinship (",tabelitayes$Kinship,")"))  
+  # } else { print(noquote("") ) }
+    
+#   if (nrow(tabelitano)>0 ) {
+#     print(paste("Samples",tabelitano$valcol1,"(",tabelitano$ancestry1,") and",tabelitano$valcol2,"(",tabelitano$ancestry2, ") are considered 4th-Degree relatives with different ancestries. Kinship (",tabelitano$Kinship,")"))  
+#   } else { print(noquote("") ) }
+# }
+# END of 4th degree relative 
+
+# 3rd degree relative 
+if (any(king_study_file2$Kinship<=0.0884 & king_study_file2$Kinship > 0.0442) ){
+  tabelita<- king_study_file2[king_study_file2$Kinship<=0.0884 & king_study_file2$Kinship > 0.0442,]
+  
+  if (nrow(tabelita)>0 ) {
+    print("3rd-Degree relatives:")
+    cat(sep="\n")
+    print(paste("There are",length( unique(c(tabelita$ID1,tabelita$ID2)) ),"samples in this category"))
+    UniqueSamples<-t(t(noquote(unique(c(tabelita$ID1,tabelita$ID2)))));colnames(UniqueSamples)<-"Samples";rownames(UniqueSamples)<-seq(1:nrow(UniqueSamples))
+    print( UniqueSamples)
+    PairedTable<- t(t(noquote(paste(tabelita$ID1,"/",tabelita$ID2,". Kinship =",tabelita$Kinship, sep = "")))); colnames(PairedTable)<-"Sample1/Sample2. Kinship value";rownames(PairedTable)<-seq(1:nrow(PairedTable))
+    cat(sep="\n")
+    print( PairedTable )
+  } else { print(noquote("") ) }
+  
+} 
+# END of 3rd degree relative 
+
+# 2nd degree relative 
+if (any(king_study_file2$Kinship<=0.1768 & king_study_file2$Kinship > 0.0884) ){
+  tabelita<- king_study_file2[king_study_file2$Kinship<=0.1768 & king_study_file2$Kinship > 0.0884,]
+  
+  
+  if (nrow(tabelita)>0 ) {
+    print("2nd-Degree relatives:")
+    cat(sep="\n")
+    print(paste("There are",length( unique(c(tabelita$ID1,tabelita$ID2)) ),"samples in this category"))
+    UniqueSamples<-t(t(noquote(unique(c(tabelita$ID1,tabelita$ID2)))));colnames(UniqueSamples)<-"Samples";rownames(UniqueSamples)<-seq(1:nrow(UniqueSamples))
+    print( UniqueSamples)
+    PairedTable<- t(t(noquote(paste(tabelita$ID1,"/",tabelita$ID2,". Kinship =",tabelita$Kinship, sep = "")))); colnames(PairedTable)<-"Sample1/Sample2. Kinship value";rownames(PairedTable)<-seq(1:nrow(PairedTable))
+    cat(sep="\n")
+    print( PairedTable )
+  } else { print(noquote("") ) }
+}  
+# END of 2nd degree relative 
+
+
+# Full siblings
+if (any( king_study_file2$Kinship > 0.1768 & king_study_file2$Kinship <= 0.354) ){
+  tabelita<- king_study_file2[ king_study_file2$Kinship > 0.1768 & king_study_file2$Kinship <= 0.354,]
+  
+  if (nrow(tabelita)>0 ) {
+    print("Full siblings:")
+    cat(sep="\n")
+    print(paste("There are",length( unique(c(tabelita$ID1,tabelita$ID2)) ),"samples in this category"))
+    UniqueSamples<-t(t(noquote(unique(c(tabelita$ID1,tabelita$ID2)))));colnames(UniqueSamples)<-"Samples";rownames(UniqueSamples)<-seq(1:nrow(UniqueSamples))
+    print( UniqueSamples)
+    PairedTable<- t(t(noquote(paste(tabelita$ID1,"/",tabelita$ID2,". Kinship =",tabelita$Kinship, sep = "")))); colnames(PairedTable)<-"Sample1/Sample2. Kinship value";rownames(PairedTable)<-seq(1:nrow(PairedTable))
+    cat(sep="\n")
+    print( PairedTable )
+    fs <- graph.empty(directed = FALSE)
+    vertices <- unique(c(tabelita$ID1, tabelita$ID2))
+    fs <- add.vertices(fs, nv = length(vertices), name = vertices)
+    edges <- as.vector(t(tabelita[,c(2,3)]))
+    fs <- add.edges(fs, edges)
+    lfs <- layout_randomly(fs)
+    V(fs)$color <- "#EB5428"
+    V(fs)$shape<-"none"
+    
+    } else { print(noquote("") ) }
+  
+}
+# END of Full siblings
+```
+
+```{r, echo=FALSE, fig2, fig.height = 10, fig.width = 12, fig.align = "center"}
+if (any( king_study_file2$Kinship > 0.1768 & king_study_file2$Kinship <= 0.354) ){
+plot(fs, layout = lfs,  vertex.label.color="#EB5428",edge.width=2,vertex.label.cex=1.2)
+} else {}
+  
+```
+
+Fig 2: Network of Full siblings.
+
+```{r, echo=FALSE}
+
+# Duplicate/MZ twin
+if (any( king_study_file2$Kinship > 0.354) ){
+  tabelita<- king_study_file2[ king_study_file2$Kinship > 0.354,]
+  
+  if (nrow(tabelita)>0 ) {
+    print("Duplicate/MZ twin:")
+    cat(sep="\n")
+    print(paste("There are",length( unique(c(tabelita$ID1,tabelita$ID2)) ),"samples in this category"))
+    UniqueSamples<-t(t(noquote(unique(c(tabelita$ID1,tabelita$ID2)))));colnames(UniqueSamples)<-"Samples";rownames(UniqueSamples)<-seq(1:nrow(UniqueSamples))
+    print( UniqueSamples)
+    PairedTable<- t(t(noquote(paste(tabelita$ID1,"/",tabelita$ID2,". Kinship =",tabelita$Kinship, sep = "")))); colnames(PairedTable)<-"Sample1/Sample2. Kinship value";rownames(PairedTable)<-seq(1:nrow(PairedTable))
+    cat(sep="\n")
+    print( PairedTable )
+    g <- graph.empty(directed = FALSE)
+    vertices <- unique(c(tabelita$ID1, tabelita$ID2))
+    g <- add.vertices(g, nv = length(vertices), name = vertices)
+    edges <- as.vector(t(tabelita[,c(2,3)]))
+    g <- add.edges(g, edges)
+    l <- layout_randomly(g)
+    V(g)$color <- "brown"
+    V(g)$shape<-"none"
+
+    } else { cat(sep="\n") }
+  
+}
+# END of Duplicate/MZ twin
+
+
+```
+
+```{r, echo=FALSE, fig3, fig.height = 10, fig.width = 12, fig.align = "center"}
+if (any( king_study_file2$Kinship > 0.354) ){
+plot(g, layout = l,  vertex.label.color="brown",edge.width=2,vertex.label.cex=1.2)
+} else {}
+
+```
+
+Fig 3: Network of Duplicate samples or monozygotic twins.
+
+
+
+### Department of Pathology, Immunology and Laboratory Medicine, 
+
+### Diabetes Institute, College of Medicine, 
+
+### University of Florida, Gainesville, FL 32611e, USA. 
+
+
+
+
+
+
+
+
+
+
+

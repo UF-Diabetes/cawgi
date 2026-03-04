@@ -1,0 +1,13 @@
+CITATION.cff
+cff-version: 1.2.0
+message: "If you use this workflow, please cite it as below."
+authors:
+- family-names: "Acula"
+  given-names: "Dr"
+  orcid: "https://orcid.org/0000-0000-0000-0000"
+title: "UFDIchip SNP genotyping workflow"
+version: 2.0.0
+doi: TBD
+//add more info here as we finalize submission
+date-released: TBD
+url: "github url here"
