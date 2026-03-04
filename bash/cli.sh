@@ -6,7 +6,10 @@
 	load_config() {
 		local cfg="$1"
 		#[[ if "$cfg" ]] || { echo "Config file not found: $cfg"; exit 1; }
-                [[ ! -e "$cfg" ]]; then echo "Config file not found: $cfg"; exit 1; fi
+                if [[ ! -e "$cfg" ]]; then 
+                       echo "Config file not found: $cfg"
+                       exit 1
+                fi
 		set -a
 		source "$cfg"
 		set +a
