@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 
 ##########################################################################
@@ -21,15 +21,15 @@ set -euo pipefail
 ##########################################################################
 
     srcDir=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
-
+    echo $srcDir
 # Usage function
-	source("${srcDir}/bash/usage.sh")
+	source "${srcDir}/bash/usage.sh"
 
 # Get default parameters
-	source("${srcDir}/bash/defaults.sh")
+	source "${srcDir}/bash/defaults.sh"
 
 # CLI/config file processing
-	source("${srcDir}/bash/cli.sh")
+	source "${srcDir}/bash/cli.sh"
 
 # Add environment path to PATH variable
     export PATH:${gen_EnvironmentPath}:$PATH
@@ -41,7 +41,7 @@ set -euo pipefail
 # Run if flag to run Module 1 is set to true
 
 	if [ "${gen_runModule1}" == "true" ]; then
-	    source("${srcDir}/bash/module1.sh")
+	    source "${srcDir}/bash/module1.sh"
 	fi
 
 	
@@ -52,7 +52,7 @@ set -euo pipefail
 # Run if flag to run Module 2 is set to true
 
 	if [ "${gen_runModule2}" == "true" ]; then
-	    source("${srcDir}/bash/module2.sh")
+	    source "${srcDir}/bash/module2.sh"
 	fi
 
 	
@@ -63,7 +63,7 @@ set -euo pipefail
 # Run if flag to run Module 3 is set to true
 
 	if [ "${gen_runModule3}" == "true" ]; then
-	    source("${srcDir}/bash/module3.sh")
+	    source "${srcDir}/bash/module3.sh"
 	fi
 
 	
@@ -74,7 +74,7 @@ set -euo pipefail
 # Run if flag to run Module 4 is set to true
 
 	if [ "${gen_runModule4}" == "true" ]; then
-	    source("${srcDir}/bash/module4.sh")
+	    source "${srcDir}/bash/module4.sh"
 	fi
 
 
