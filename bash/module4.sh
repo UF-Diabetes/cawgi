@@ -3,319 +3,146 @@
 #### MODULE 4: polygenic risk score calculations
 ##########################################################################
 
-###### Prepare imputed data
+mkdir -p ${m4_OutputPath}
 
-# 4.1.1 Convert imputed VCFs to PLINK binary data
+# Prepare chromosome-to-VCF index file
+    cd ${gen_TopmedImputedDataPath}
+    for chr in {1..22}; do
+        roz_vcf_file=$(find "${gen_TopmedImputedDataPath}" -type f -name "chr${chr}.dose.vcf.gz" |
+		       awk '{ print length, $0 }' |
+		       sort -n |
+		       cut -d" " -f2- |
+		       head -n 1)
+	# index the VCF file if not already done
+	if [[ ! -e ${roz_vcf_file}.tbi ]]; then tabix -f -p vcf ${roz_vcf_file}; fi
+	if [[ "${chr}" == 1 ]]; then
+	    printf "chr${chr}\t${roz_vcf_file}\n" > ${m4_OutputPath}/chr_to_vcf.txt
+	else
+	    printf "chr${chr}\t${roz_vcf_file}\n" >> ${m4_OutputPath}/chr_to_vcf.txt
+	fi
+    done
 
-	for chr in {1..22}; do \
-	    cd ${g_TopmedImputedDataPath}/chr_${chr}
-	    ${bin_Plink20} --vcf ${g_TopmedImputedDataPath}/chr_${chr}/chr${chr}.dose.vcf.gz \
-	               --make-bed \
-	               --out ${g_TopmedImputedDataPath}/chr_${chr}/chr${chr}
-	    cd ${g_TopmedImputedDataPath}
+# Run GoldenRetriever
+
+    if [[ "${m4_runGRSretriever}" == "true" ]]; then
+	# GoldenRetriever is invoked
+	GR_ARGS=()
+        [[ -n "${m4_CustomAdditiveModel}" ]] && GR_ARGS+=("--prs-model" "${m4_CustomAdditiveModel}")
+        [[ -n "${m4_CustomHLADQModel}" ]] && GR_ARGS+=("--hla-dq" "${m4_CustomHLADQModel}")
+        [[ -n "${m4_CustomHLAInteractionModel}" ]] && GR_ARGS+=("--hla-interaction" "${m4_CustomHLAInteractionModel}")
+        [[ -n "${m4_CustomHLARank}" ]] && GR_ARGS+=("--hla-rank" "${m4_CustomHLARank}")
+        [[ -n "${m4_PGSCatalogID}" ]] && GR_ARGS+=("--pgs-id" "${m4_PGSCatalogID}")
+        [[ -n "${m4_InputPRSedmDB}" ]] && GR_ARGS+=("--input-db" "${m4_InputPRSedmDB}")
+        [[ -n "${m4_InputPRSedmJSON}" ]] && GR_ARGS+=("--input-json" "${m4_InputPRSedmJSON}")
+        [[ -n "${m4_InputPRSedmName}" ]] && GR_ARGS+=("--input-model-name" "${m4_InputPRSedmName}")
+        [[ -n "${m4_OutputCustomName}" ]] && GR_ARGS+=("--output-model-name" "${m4_OutputCustomName}")
+        [[ -n "${m4_OutputGRPath}" ]] && GR_ARGS+=("--output-path" "${m4_OutputGRPath}")
+        [[ -n "${m4_OutputCustomDB}" ]] && GR_ARGS+=("--output-db" "${m4_OutputCustomDB}")
+        [[ -n "${m4_OutputCustomJSON}" ]] && GR_ARGS+=("--output-json" "${m4_OutputCustomJSON}")
+        [[ -n "${m4_FindProxyVariants}" ]] && GR_ARGS+=("--find-proxies" "${m4_FindProxyVariants}")
+        [[ -e "${m4_OutputPath}/chr_to_vcf.txt" ]] && GR_ARGS+=("--vcf-list" "${m4_OutputPath}/chr_to_vcf.txt")
+        [[ -n "${bin_TopLd}" ]] && GR_ARGS+=("--topld-path" "${bin_TopLd}")
+        [[ -n "${m4_ProxyReferencePopulation}" ]] && GR_ARGS+=("--proxy-pop" "${m4_ProxyReferencePopulation}")
+        [[ -n "${m4_ProxyR2Min}" ]] && GR_ARGS+=("--proxy-r2" "${m4_ProxyR2Min}")
+        [[ -n "${m4_ProxyDPrimeMin}" ]] && GR_ARGS+=("--proxy-dprime" "${m4_ProxyDPrimeMin}")
+        [[ -n "${m4_ProxyMAFMin}" ]] && GR_ARGS+=("--proxy-maf" "${m4_ProxyMAFMin}")
+        [[ -n "${m4_LDLinkToken}" ]] && GR_ARGS+=("--ldlink-token" "${m4_LDLinkToken}")
+        [[ -n "${m4_ProxyDistanceMax}" ]] && GR_ARGS+=("--proxy-distance" "${m4_ProxyDistanceMax}")
+        [[ -n "${m4_ProxyImputationMetric}" ]] && GR_ARGS+=("--imputation-metric" "${m4_ProxyImputationMetric}")
+        [[ -n "${m4_ProxyImputationQualityMin}" ]] && GR_ARGS+=("--imputation-threshold" "${m4_ProxyImputationQualityMin}")
+
+	${bin_Rscript} ${gen_ScriptsPath}/GoldenRetriever.R "${GR_ARGS[@]}"
+    fi
+
+# Invoke PRSedm
+    if [[ "${m4_runPRSedm}" == "true" ]]
+    then
+        if [[ "${m4_PRSedmCustomDB}" != "" && "${m4_PRSedmCustomJSON}" != "" ]]
+	then
+   	   # If both a custom db and json file are provided only then run below
+           export PRSEDM_SQL_PATH="${m4_PRSedmCustomDB}"
+           export PRSEDM_META_PATH="${m4_PRSedmCustomJSON}"
+        elif [[ "${m4_PRSedmDownloadModels}" == "true" ]]
+	then
+	    # else download the built-in models. Won't re-download if they already exist
+	    prsedm --getsql
+            
+	fi
+
+        # run PRSedm
+	if [[ -n "${m4_PRSSedmEstimateRef}" ]]
+	then  ${bin_PRSedm} --vcf ${m4_OutputPath}/chr_to_vcf.txt \
+	                  --col ${m4_PRSedmGenotypeColumn} \
+		          --build ${m4_PRSedmHgBuild} \
+		          --scores ${m4_PRSedmScores} \
+ 		          --estimate ${m4_PRSSedmEstimateRef} \   ### make this an optional extra
+	                  --ntasks ${m4_PRSedmNtasks} \
+		          --batch-size ${m4_PRSedmBatchSize} \
+		          --output ${m4_OutputPath}/PRSedm_output.txt \
+		          --full
+	else
+	    ${bin_PRSedm} --vcf ${m4_OutputPath}/chr_to_vcf.txt \
+	                  --col ${m4_PRSedmGenotypeColumn} \
+		          --build ${m4_PRSedmHgBuild} \
+		          --scores ${m4_PRSedmScores} \
+	                  --ntasks ${m4_PRSedmNtasks} \
+		          --batch-size ${m4_PRSedmBatchSize} \
+		          --output ${m4_OutputPath}/PRSedm_output.txt \
+		          --full
+        fi
+    fi
+    
+
+# T1GRS implementation
+    if [[ "${m4_runT1GRS}" == "true" ]]; then
+	# Extract T1GRS variants from TOPMed and Michigan HLA imputated genotypes
+
+	mkdir -p ${m4_OutputPath}
+        cd ${m4_OutputPath}
+
+	if [[ "${m4_runT1GRSPrep}" == "true" ]]; then
+ 	    for chr in {1..22}; do
+	        echo "Extracting TOPMed variants from chromsome ${chr}"
+		vcf=$(cut -f2 ${m4_OutputPath}/chr_to_vcf.txt | grep "chr${chr}.dose")
+		dt=$(date '+%d/%m/%Y %H:%M:%S')
+		echo "$dt"
+		${bin_Plink20} --keep-allele-order \
+			      --const-fid 0 \
+			      --rm-dup retain-mismatch \
+			      --recode vcf bgz \
+			      --extract ${m4_T1GRSr2Snps} \
+			      --out ${m4_OutputPath}/chr${chr}_Topmed_r3 --vcf ${vcf}
 	    done
-
-	
-###### T1D-GRS1 30-SNP PRS
-	if [ "$m4_runT1DGrs1" == "true" ]; then
-		mkdir -p ${m4_T1DGrs1OutputPath}
-
-		# 4.2.1 Subset T1D GRS1 SNPs
-
-			for chr in {1..22}; do \
-				cd ${g_TopmedImputedDataPath}/chr_${chr}
-				${bin_Plink19} --bfile ${g_TopmedImputedDataPath}/chr${chr} \
-						   --chr $chr \
-						   --extract range ${m4_T1DGrs1Ranges} \
-						   --make-bed \
-						   --out ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}
-				cd ${g_TopmedImputedDataPath}
-				done
-
-		# 4.3.1 Create list of files for merging
-
-			${bin_Rscript} ${gen_ScriptsPath}/merge_list_creator_firstList.R \
-				--input_dir="${m4_T1DGrs1OutputPath}" \
-				--dir="${m4_T1DGrs1OutputPath}"
-			
-
-		# 4.4.1 Remove duplicate SNPs per chromosome
-
-			cd ${m4_T1DGrs1OutputPath}
-			
-			for chr in 1 2 6 7 12 14 15 16 20; do
-				${bin_Plink20} --bfile ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr} \
-						   --rm-dup force-first \
-						   --make-bed \
-						   --out ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}_2
-			done
-
-		# 4.4.2 Drop rs1283864751 from chr6
-
-			${bin_Plink19} --bfile ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr16_2 \
-					   --exclude-snp rs1283864751 \
-					   --make-bed \
-					   --out ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr16_2
-
-
-		# 4.4.3 Copy remaining chromosome data
-
-			for chr in 4 10 11 18 19 21 22; do
-				cp ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}.bed ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}_2.bed
-				cp ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}.bim ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}_2.bim
-				cp ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}.fam ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr${chr}_2.fam
-			done
-
-		# 4.5.1 Create list of files for merging
-
-			${bin_Rscript} ${gen_ScriptsPath}/merge_list_creator_secondList.R \
-				--input_dir=${m4_T1DGrs1OutputPath} \
-				--dir=${m4_T1DGrs1OutputPath}
-
-		# 4.6.1 Merge GRS1 data
-
-			cd ${m4_T1DGrs1OutputPath}
-			
-			${bin_Plink19} --bfile ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_chr1_2 \
-					   --merge-list ${m4_T1DGrs1OutputPath}/template_to_mergeFor_2.txt \
-					   --make-bed \
-					   --out ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids
-
-		# 4.7.1 GRS1 HLA allele calls
-			cd ${bin_HLAToolkit}
-			${bin_Python38} ${bin_HLAToolkit}/1_plink2call.py \
-				--bfile ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids \
-				--mapping ${bin_HLAToolkit}/Tools/Snps/TOPMED/T1DGRS30_1000G_mapping.txt \
-				--rank ${bin_HLAToolkit}/Tools/Reference/HLADQ_USAEuropean_Klitz.txt
-
-
-
-		# 4.7.2 GRS1 HLA scores
-			${bin_Python38} ${bin_HLAToolkit}/2_cat2scores.py \
-				--cat ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids_Categorical.txt \
-				--score ${bin_HLAToolkit}/Tools/Scores/T1DGRS30_allele_scores.txt
-
-			mv ${bin_HLAToolkit}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids_Categorical_Scored.txt \
-			   ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids_Categorical_Scored.txt
-
-		# 4.8.1 GRS1 recode non-HLA alleles
-
-			cd ${m4_T1DGrs1OutputPath}
-
-			${bin_Plink19} --bfile ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids \
-					   --recode-allele ${m4_T1DGrs1AlleleCodes} \
-					   --recodeA \
-					   --out ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids_additive
-
-
-		# 4.9.1 GRS1 final output
-
-			${bin_Rscript} ${gen_ScriptsPath}/GRS1_final_output.R \
-				--additive_table="${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids_additive.raw" \
-				--model="${m4_T1DGrs1Model}" \
-				--hla_GRS="${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids_Categorical_Scored.txt" \
-				--dir="${m4_T1DGrs1OutputPath}"
-
-
-		# 4.10.1 Convert to VCF
-
-			${bin_Plink19} --bfile ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids \
-					   --recode vcf \
-					   --out ${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids
-
-		# 4.10.2 GRS1 caseID SNP alleles
-
-			${bin_Rscript} ${gen_ScriptsPath}/case_id_vs_SNP_alleles_generator.R \
-				--vcf_file="${m4_T1DGrs1OutputPath}/TOPMed_GRS1_GRCh38_ALL_chr_No_multiallelic_rsids.vcf" \
-				--dir="${m4_T1DGrs1OutputPath}" --output_file_1="CaseID_vs_SNP_alleles_${gen_AnalysisName}"
+	    ${bin_Plink20} --extract ${m4_T1GRSr2Snps} \
+			  --vcf ${gen_MichiganHLAImputedDataPath}/chr6.dose.vcf.gz \
+			  --const-fid 0 \
+			  --recode vcf bgz \
+			  --out ${m4_OutputPath}/Michigan_HLA
+	    
+	    header_file="${m4_OutputPath}/chr1_Topmed_r3.vcf.gz"
+	    zcat "$header_file" | awk '/^#CHROM/ && !header_printed { print; header_printed=1 }' > ${m4_T1GRSInputVCF}
+	    for chr in {1..22}; do
+		zcat ${m4_OutputPath}/chr${chr}_Topmed_r3.vcf.gz | awk '!/^#/ { print }' >>  ${m4_T1GRSInputVCF}
+	    done
+	    zcat ${m4_OutputPath}/Michigan_HLA.vcf.gz | awk '!/^#/ { print }' >>  ${m4_T1GRSInputVCF}
 	fi
 
-
-
-###### T1D-GRS2 67-SNP PRS
-	if [ "$m4_runT1DGrs2" == "true" ]; then
-		mkdir -p ${m4_T1DGrs2OutputPath}
-
-		# 4.11.1 Subset T1D GRS2 SNPs
-
-			for chr in {1..22}; do \
-				cd ${g_TopmedImputedDataPath}/chr_${chr}
-				${bin_Plink19} --bfile ${g_TopmedImputedDataPath}/chr${chr} \
-						   --chr $chr \
-						   --extract range ${m4_T1DGrs2Ranges} \
-						   --make-bed \
-						   --out ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_chr${chr}
-				cd ${g_TopmedImputedDataPath}
-				done
-
-
-
-		# 4.12.1 Create list of files for merging
-
-			${bin_Rscript} ${gen_ScriptsPath}/merge_list_creator_firstList.R \
-				--input_dir=${m4_T1DGrs2OutputPath} \
-				--dir=${m4_T1DGrs2OutputPath}
-
-		# 4.13.1 Merge GRS2 data
-
-			cd ${m4_T1DGrs2OutputPath}
-			${bin_Plink19} --bfile ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_chr1 \
-					   --merge-list ${m4_T1DGrs2OutputPath}/template_to_merge.txt \
-					   --make-bed \
-					   --out ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr
-
-
-		# 4.14.1 Drop multiallelic SNP
-
-			cd ${m4_T1DGrs2OutputPath}
-			${bin_Plink19} --bfile ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr \
-					   --exclude-snp rs1283864751 \
-					   --make-bed \
-					   --out ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic
-
-
-		# 4.15.1 GRS2 HLA allele calls
-
-			cd ${bin_HLAToolkit}
-			${bin_Python38} ${bin_HLAToolkit}/1_plink2call.py \
-				--bfile ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic \
-				--mapping ${bin_HLAToolkit}/Tools/Snps/TOPMED/T1DGRS67_TOPMED_R3_rs4713588_mapping.txt \
-				--rank ${bin_HLAToolkit}/Tools/Reference/HLADQ_USAEuropean_Klitz.txt
-
-
-		# 4.15.2 GRS2 HLA scores
-			${bin_Python38} ${bin_HLAToolkit}/2_cat2scores.py \
-				--cat ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic_Categorical.txt \
-				--score ${bin_HLAToolkit}/Tools/Scores/T1DGRS67_allele_scores.txt
-
-			mv ${bin_HLAToolkit}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic_Categorical_Scored.txt \
-			   ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic_Categorical_Scored.txt
-
-		# 4.16.1 GRS2 recode non-HLA alleles
-
-			cd ${m4_T1DGrs2OutputPath}
-			${bin_Plink19} --bfile ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic \
-					   --recode-allele ${m4_T1DGrs2AlleleCodes} \
-					   --recodeA \
-					   --out ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic_additive
-
-		# 4.17.1 GRS2 final ouput
-
-			${bin_Rscript} ${gen_ScriptsPath}/GRS2_final_output.R \
-				--additive_table="${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic_additive.raw" \
-				--model="${m4_T1DGrs2Model}" \
-				--hla_GRS="${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic_Categorical_Scored.txt" \
-				--dir=${m4_T1DGrs2OutputPath}
-
-		# 4.18.1 Convert to VCF
-
-			${bin_Plink19} --bfile ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic \
-					   --recode vcf \
-					   --out ${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic
-					   
-		# 4.18.2 GRS2 caseID SNP alleles
-
-			${bin_Rscript} ${gen_ScriptsPath}/case_id_vs_SNP_alleles_generator.R \
-				--vcf_file="${m4_T1DGrs2OutputPath}/TOPMed_GRS2_GRCh38_ALL_chr_No_multiallelic.vcf" \
-				--dir="${m4_T1DGrs2OutputPath}" \
-				--output_file_1="CaseID_vs_SNP_alleles_${gen_AnalysisName}"
 	
-	fi
-
-###### T1D-AA-GRS 6-SNP PRS
-	if [ "$m4_runT1DAAGrs" == "true" ]; then
-		mkdir -p ${m4_T1DAAGrsOutputPath}
-
-		# 4.19.1 Subset T1D AA-GRS SNPs
-
-			for chr in {1..22}; do \
-				cd ${g_TopmedImputedDataPath}/chr_${chr}
-				${bin_Plink19} --bfile ${g_TopmedImputedDataPath}/chr${chr} \
-						   --chr $chr \
-						   --extract range ${m4_T1DAAGrsRanges} \
-						   --make-bed \
-						   --out ${m4_T1DGrs2OutputPath}/TOPMed_AAGRS_GRCh38_chr${chr}
-				cd ${g_TopmedImputedDataPath}
-				done
-
-		# 4.20.1 Create list of files for merging
-
-			${bin_Rscript} ${gen_ScriptsPath}/merge_list_creator_firstList.R \
-				--input_dir="${m4_T1DAAGrsOutputPath}" \
-				--dir="${m4_T1DAAGrsOutputPath}"
-
-		# 4.21.1 Merge AA-GRS data
-
-			cd ${m4_T1DAAGrsOutputPath}
-
-			${bin_Plink19} --bfile ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_chr6 \
-					   --merge-list ${m4_T1DAAGrsOutputPath}/template_to_merge.txt \
-					   --make-bed \
-					   --out ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr
-				  
-		# 4.22.1 Rename SNPs to rsIDs
-
-			cd ${m4_T1DAAGrsOutputPath}
-
-			${bin_Plink19} --bfile ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr \
-					   --update-name ${m4_T1DAAGrsSnpIds} \
-					   --freq \
-					   --make-bed \
-					   --out ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids
-			
-		# 4.23.1 Recode alleles
-
-
-			cd ${m4_T1DAAGrsOutputPath}
-
-			${bin_Plink19} --bfile ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids \
-					   --recode-allele ${m4_T1DAAGrsAlleleCodes} \
-					   --recodeA \
-					   --out ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids_additive
-
-		# 4.24.1 AA-GRS final ouput
-
-			${bin_Rscript} ${gen_ScriptsPath}/AA_GRS_final_output.R \
-				--additive_table="${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids_additive.raw" \
-				--model="${m4_T1DAAGrsModel}" \
-				--dir="${m4_T1DAAGrsOutputPath}"
-
-
-		# 4.25.1 Convert to VCF
-
-			${bin_Plink19} --bfile ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids \
-					   --recode vcf \
-					   --out ${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids
-
-		# 4.26.1 AA-GRS caseID SNP alleles
-
-			${bin_Rscript} ${gen_ScriptsPath}/case_id_vs_SNP_alleles_generator.R \
-				--vcf_file="${m4_T1DAAGrsOutputPath}/TOPMed_AAGRS_GRCh38_ALL_chr_No_multiallelic_rsids.vcf" \
-				--dir="${m4_T1DAAGrsOutputPath}" \
-				--output_file_1="CaseID_vs_SNP_alleles_${gen_AnalysisName}"
-	fi
-
-###### Custom PRS
-	if [ "$m4_runCustomPrs" == "true" ]; then
-		mkdir -p ${m4_customPrsOutputPath}
-
-		# 4.27.1-8 Calculate custom PRS (all-in-one script)
-
-			${bin_Rscript} ${gen_ScriptsPath}/custom_PRS_calculation.R \
-				--input-path ${g_TopmedImputedDataPath} \
-				--prs-file ${m4_customPrsModel} \
-				--topld-path ${bin_TopLd} \
-				--plink-path ${bin_Plink19} \
-				--bcftools-path ${bin_BCFtools} \
-				--topld-pop ${m4_customPrsProxyReferencePopulation} \
-				--topld-r2 ${m4_customPrsMinProxyR2} \
-				--topld-dprime ${m4_customPrsMinProxyDprime) \
-				--topld-maf ${m4_customPrsMinProxyMAF} \
-				--out-path ${m4_customPrsOutputPath}/${m4_customPrsName} \
-				--proxy-distance ${m4_customPrsMaxProxyDistance} \
-				--imputation-cs ${m4_customPrsMinImputeAvgCS} \
-				--imputation-r2 ${m4_customPrsMinImputeAvgR2}
+	${bin_Python} ${gen_ScriptsPath}/T1GRS_scoring_and_feature_analysis.py \
+		      --t1grs-vcf ${m4_T1GRSInputVCF} \
+	              --r3-variants-path ${m4_T1GRSr3Variants} \
+		      --r2-snps-path ${m4_T1GRSr2Snps} \
+		      --allele-order-path ${m4_T1GRSAlleleOrder} \
+		      --catboost-all-model-path ${m4_T1GRSCatboostAll} \
+		      --catboost-nohla-model-path ${m4_T1GRSCatboostNonHLA} \
+		      --catboost-hlaonly-model-path ${m4_T1GRSCatboostHLA} \
+		      --all-columns-path ${m4_T1GRSCatboostAllColumns} \
+		      --hla-columns-path ${m4_T1GRSCatboostHLAColumns} \
+		      --nonhla-columns-path ${m4_T1GRSCatboostNonHLAColumns} \
+		      --total-percentiles-path ${m4_T1GRSTotalPercentiles} \
+		      --mhc-percentiles-path ${m4_T1GRSHLAPercentiles} \
+		      --nonmhc-percentiles-path ${m4_T1GRSnonHLAPercentiles} \
+		      --output-prefix ${m4_OutputPath}/T1GRS_
 	
-	fi
-	
-
+    fi
+ 

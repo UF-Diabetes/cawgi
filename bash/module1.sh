@@ -17,7 +17,7 @@ cd ${bin_APT}
 # 1.2.1 Dish QC filtering
 
    
-    ${bin_Rscript} ${gen_ScriptsPath}/DQC_filtering.R \   ## Rename script
+    ${bin_Rscript} ${gen_ScriptsPath}/DQC_filtering.R \
         --table_qc=${m1_OutputPath}/QC_out_${gen_AnalysisName}.txt \
         --CEL_files=${m1_CelDesignFile} \
         --dir=${m1_OutputPath}
@@ -35,7 +35,7 @@ cd ${bin_APT}
 
 # 1.4.1 QC call rate filter
 
-    ${bin_Rscript} ${gen_ScriptsPath}/QC_call_rate_filtering.R \   ## RENAME SCRIPT
+    ${bin_Rscript} ${gen_ScriptsPath}/QC_call_rate_filtering.R \
         --table_qc="${m1_OutputPath}/QC_out_${gen_AnalysisName}.txt" \
         --report_GT1="${m1_OutputPath}/step1/AxiomGT1.report.txt" \
         --CEL_files2="${m1_OutputPath}/QC_cel_files2.txt" \
@@ -76,7 +76,7 @@ cd ${bin_APT}
 
     ${bin_APT}/apt-format-result \
         --calls-file ${m1_OutputPath}/step2/AxiomGT1.calls.txt \
-        --annotation-file ${m1_chipAnnotationDb} \  ## might need to specify this as a variable
+        --annotation-file ${m1_chipAnnotationDb} \
         --export-plink-file ${m1_OutputPath}/step2/AxiomGT1.calls \
         --export-call-format base_call
 
@@ -107,8 +107,8 @@ cd ${bin_APT}
 
 # 1.9.1	Annotate rsID
 
-    ${bin_Rscript} ${gen_ScriptsPath}/Add_rsIDs.R \   ### Rename script
-            --annotation_table="${m1_chipAnnotationTable}" \  ## might need to specify this as a variable
+    ${bin_Rscript} ${gen_ScriptsPath}/Add_rsIDs.R \
+            --annotation_table="${m1_chipAnnotationTable}" \
             --map="${m1_OutputPath}/step2/AxiomGT1.calls_recommended.map" \
             --dir="${m1_OutputPath}"
 
@@ -172,7 +172,7 @@ cd ${bin_APT}
 # 1.13.1	Annotate rsID
 
     ${bin_Rscript} ${gen_ScriptsPath}/affyIDs_for_VCF_conversion.R \
-        --annotation_table="${m1_chipAnnotationTable}"  \  
+        --annotation_table="${m1_chipAnnotationTable}"  \
         --bim_file="${m1_OutputPath}/AxiomGT1.calls_rsids_pids.bim" \
         --dir="${m1_OutputPath}" 
 
@@ -193,6 +193,7 @@ cd ${bin_APT}
 
     
     ${bin_Plink20} --vcf ${m1_OutputPath}/AxiomGT1.calls_rsids_pids_step18_collapsed.vcf \
+		   --impute-sex \
            --make-bed \
            --out ${m1_OutputPath}/ex 
 
@@ -214,7 +215,7 @@ cd ${bin_APT}
           --out ${m1_OutputPath}/AxiomGT1.calls_rsids_pids_step18_no_duplicates
 
     ${bin_Plink19} --bfile ${m1_OutputPath}/AxiomGT1.calls_rsids_pids_step18_no_duplicates \
-          --update-name ${m1_OutputPath}/renameBIMforvcf.txt \                                 ## where does this come from???
+          --update-name ${m1_OutputPath}/renameBIMforvcf.txt \
           --make-bed \
           --out ${m1_OutputPath}/AxiomGT1.calls_rsids_pids_step18_no_duplicates_forvcf
 
@@ -223,7 +224,7 @@ cd ${bin_APT}
     cd ${gen_ScriptsPath}
 
     ${bin_Rscript} ${gen_ScriptsPath}/ref_alleles_for_VCF_conversion.R \
-        --annotation_table="${m1_chipAnnotationTable}" \   
+        --annotation_table="${m1_chipAnnotationTable}" \
         --dir="${m1_OutputPath}" 
 
 
@@ -296,3 +297,24 @@ cd ${bin_APT}
         --reported_sex_input="${m1_ReportedSexXls}"\
         --dir=${m1_OutputPath} \
         --output_file="Final_Output_${gen_AnalysisName}_sex_check"
+
+
+# Run clean up
+    if [[ "${gen_runCleanUp}" == "true" ]]; then
+        mkdir -p ${m1_OutputPath}/roz
+	mkdir -p ${m1_OutputPath}/toz/step1
+	mkdir -p ${m1_OutputPath}/roz/step2
+	mkdir -p ${m1_OutputPath}/roz/SNPolisher
+	mv ${m1_OutputPath}/Final_Output_${gen_AnalysisName}_sex_check* ${m1_OutputPath}/roz/.
+	mv ${m1_OutputPath}/qc*txt ${m1_OutputPath}/roz/.
+	mv ${m1_OutputPath}/AxiomGT1.calls_rsids_psids_step18_no_duplicates_forvcf_AllelesOrderFixed.chr*.vcf.gz ${m1_OutputPath}/roz/.
+	mv ${m1_OutputPath}/step1/AxiomGT1.report.txt ${m1_OutputPath}/roz/.
+	mv ${m1_OutputPath}/step2/AxiomGT1.report.txt ${m1_OutputPath}/roz/.
+	mv ${m1_OutputPath}/SNPolisher/Ps.performance.txt ${m1_OutputPath}/roz/.
+	mv ${m1_OutputPath}/SNPolisher/metrics.txt ${m1_OutputPath}/roz/.
+
+	rm -r ${m1_OutputPath}/step1 ${m1_OutputPath}/step2 ${m1_OutputPath}/SNPolisher 
+	rm ${m1_OutputPath}/*
+	mv ${m1_OutputPath}/roz/* {m1_OutputPath}/.
+    fi
+

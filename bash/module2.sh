@@ -10,7 +10,7 @@ mkdir -p ${m2_Hla3MainOutputPath}
 
 # 2.1.1 Impute 4-digit HLA codes
 
-    ${bin_Snp2Hla} ${m1_OutputPath}/AxiomGT1.calls_rsids_pids ${res_Snp2HlaReference} ${m2_HlaOutputPath}/${gen_AnalysisName} plink 2000 1000
+    ${bin_Snp2Hla} ${m1_OutputPath}/AxiomGT1.calls_rsids_pids ${res_Snp2HlaReference} ${m2_HlaOutputPath}/${gen_AnalysisName} plink 128000 1000
 
 # 2.2.1 Retrieve HLA codes
 
@@ -27,4 +27,20 @@ mkdir -p ${m2_Hla3MainOutputPath}
         --vcf_file="${m1_OutputPath}/AxiomGT1.calls_rsids_pids.vcf" \
         --dir=${m2_Hla3MainOutputPath} \
         --output_file_1="HLA_DR_main_results_${gen_AnalysisName}"
+
+
+    if [[ "${gen_runCleanUp}" == "true" ]]; then
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.phased" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.phased"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.gprobs" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.gprobs"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.bed" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.bed"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.log" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.log"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.r2" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.bgl.r2"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.bim" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.bim"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.fam" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.fam"; fi
+        if [[ -e "${m2_HlaOutputPath}/${gen_AnalysisName}.nosex" ]]; then rm "${m2_HlaOutputPath}/${gen_AnalysisName}.nosex"; fi
+    fi
+
+
+echo "Module 2 complete!"
+
 
